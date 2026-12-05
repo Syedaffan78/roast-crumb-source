@@ -1,0 +1,207 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'DynaPuff:Bold';
+  src: url('https://static.figma.com/font/DynaPuff_wdth_wght__1') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans:Bold';
+  src: url('https://static.figma.com/font/PlusJakartaSans_wght__2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans:Regular';
+  src: url('https://static.figma.com/font/PlusJakartaSans_wght__2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Math:Regular';
+  src: url('https://static.figma.com/font/NotoSansMath-Regular_1') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Symbols2:Regular';
+  src: url('https://static.figma.com/font/NotoSansSymbols2-Regular_5') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Symbols:Bold';
+  src: url('https://static.figma.com/font/NotoSansSymbols-VF_2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Symbols:Regular';
+  src: url('https://static.figma.com/font/NotoSansSymbols-VF_2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans:Bold';
+  src: url('https://static.figma.com/font/NotoSans-VF_3') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans:Regular';
+  src: url('https://static.figma.com/font/NotoSans-VF_3') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #faf4eb;
+    color: #2b1b17;
+    scroll-behavior: auto;
+  }
+
+  body {
+    background-color: #faf4eb;
+    color: #2b1b17;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: #b8292f;
+    color: #faf4eb;
+  }
+}
+
+.font-display {
+  font-family: 'DynaPuff:Bold', sans-serif;
+  font-variation-settings: '"wdth" 100';
+}
+
+.font-sans-regular {
+  font-family: 'Plus Jakarta Sans:Regular', 'Noto Sans:Regular', sans-serif;
+}
+
+.font-sans-bold {
+  font-family: 'Plus Jakarta Sans:Bold', 'Noto Sans:Bold', sans-serif;
+}
+
+/* Steaming Coffee Logo Keyframes matching Figma get_motion_context */
+@keyframes cremaSheen {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scaleX(0.92);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scaleX(1.08);
+  }
+}
+
+@keyframes vapourLeft {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 4.48px) scaleY(0.7);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(-1.96px, -4px) scaleY(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(1.176px, -7.84px) scaleY(1.15);
+  }
+}
+
+@keyframes vapourCenter {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 4.48px) scaleY(0.7);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translate(1.68px, -3.5px) scaleY(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-1.008px, -7.84px) scaleY(1.15);
+  }
+}
+
+@keyframes vapourRight {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 4.48px) scaleY(0.7);
+  }
+  55% {
+    opacity: 0.9;
+    transform: translate(1.96px, -4px) scaleY(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-1.176px, -7.84px) scaleY(1.15);
+  }
+}
+
+.animate-crema-sheen {
+  animation: cremaSheen 2.2s ease-in-out infinite;
+}
+
+.animate-vapour-left {
+  animation: vapourLeft 2s ease-out infinite;
+  animation-delay: 0.25s;
+}
+
+.animate-vapour-center {
+  animation: vapourCenter 2s ease-out infinite;
+}
+
+.animate-vapour-right {
+  animation: vapourRight 2s ease-out infinite;
+  animation-delay: 0.55s;
+}
+
+/* Pure GPU Vinyl Platter Rotation */
+@keyframes spinVinyl {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-vinyl-spin {
+  animation: spinVinyl 5.5s linear infinite;
+}
+
+/* Masked line reveal utilities */
+.reveal-mask {
+  overflow: hidden;
+  display: block;
+}
+
+.reveal-line {
+  display: block;
+  will-change: transform, opacity;
+}
