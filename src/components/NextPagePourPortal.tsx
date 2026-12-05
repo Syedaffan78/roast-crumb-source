@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import { getNextPageMeta, type PageRoute } from "../lib/cart";
-import { gsap } from "../lib/gsap";
+import { GSAP_MM_CONDITIONS, gsap, useGSAP } from "../lib/gsap";
 import MagneticButton from "./MagneticButton";
 
 interface NextPagePourPortalProps {
@@ -22,48 +22,52 @@ export default function NextPagePourPortal({
   const sectionRef = useRef<HTMLElement>(null);
   const { currentMeta, nextMeta } = getNextPageMeta(currentPage);
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
+  useGSAP(
+    () => {
       const mm = gsap.matchMedia();
-      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-        gsap
-          .timeline({
-            scrollTrigger: {
-              trigger: sectionRef.current,
-              start: "top 85%",
-              end: "bottom bottom",
-              scrub: 0.5,
-            },
-          })
-          .fromTo(
-            ".portal-carafe",
-            { rotation: -8, y: -10, transformOrigin: "50% 50%" },
-            { rotation: 18, y: 4, ease: "none" },
-            0
-          )
-          .fromTo(
-            ".portal-pour-stream",
-            { scaleY: 0.25, transformOrigin: "top center" },
-            { scaleY: 1, ease: "none" },
-            0
-          );
-      });
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { isDesktop, reduceMotion } = context.conditions!;
+        if (reduceMotion) return;
 
-      gsap.from(".portal-copy", {
-        y: 26,
-        opacity: 0,
-        duration: 0.75,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top 86%",
-          once: true,
-        },
-      });
-    }, sectionRef);
+        if (isDesktop) {
+          gsap
+            .timeline({
+              scrollTrigger: {
+                trigger: sectionRef.current,
+                start: "top 85%",
+                end: "bottom bottom",
+                scrub: 0.5,
+              },
+            })
+            .fromTo(
+              ".portal-carafe",
+              { rotation: -8, y: -10, transformOrigin: "50% 50%" },
+              { rotation: 18, y: 4, ease: "none" },
+              0
+            )
+            .fromTo(
+              ".portal-pour-stream",
+              { scaleY: 0.25, transformOrigin: "top center" },
+              { scaleY: 1, ease: "none" },
+              0
+            );
+        }
 
-    return () => ctx.revert();
-  }, [currentPage]);
+        gsap.from(".portal-copy", {
+          y: 26,
+          autoAlpha: 0,
+          duration: 0.75,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top 86%",
+            once: true,
+          },
+        });
+      });
+    },
+    { scope: sectionRef, dependencies: [currentPage] }
+  );
 
   return (
     <section
@@ -73,7 +77,7 @@ export default function NextPagePourPortal({
       <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center px-6 pt-14 pb-0 text-center md:px-[48px] lg:px-[72px]">
         <div className="portal-copy flex max-w-[640px] flex-col items-center gap-4">
           <div className="inline-flex items-center gap-2.5 rounded-full bg-[#f4dbd8] px-4 py-1.5">
-            <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#b8292f]">
+            <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#b8292f] tabular-nums">
               CHAPTER {currentMeta.chapter} -&gt; {nextMeta.chapter} · CONTINUOUS POUR
             </span>
           </div>
@@ -90,7 +94,10 @@ export default function NextPagePourPortal({
           </p>
 
           <div className="pt-2">
-            <MagneticButton onClick={() => onNavigate(nextMeta.id)}>
+            <MagneticButton
+              onClick={() => onNavigate(nextMeta.id)}
+              className="active:scale-[0.98]"
+            >
               {nextMeta.nextCta}
             </MagneticButton>
           </div>
@@ -108,7 +115,7 @@ export default function NextPagePourPortal({
             }
           }}
           aria-label={`Pour into ${nextMeta.label}`}
-          className="group relative mt-6 flex cursor-pointer flex-col items-center"
+          className="group relative mt-6 flex cursor-pointer flex-col items-center rounded-[28px] transition-transform duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-4 focus-visible:ring-offset-[#faf4eb]"
         >
           <svg
             width="160"

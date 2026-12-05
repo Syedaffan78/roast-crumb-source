@@ -3,7 +3,12 @@ import CoffeePourBridge from "../components/CoffeePourBridge";
 import MagneticButton from "../components/MagneticButton";
 import NextPagePourPortal from "../components/NextPagePourPortal";
 import { useCart, type PageRoute } from "../lib/cart";
-import { gsap } from "../lib/gsap";
+import {
+  GSAP_MM_CONDITIONS,
+  gsap,
+  ScrollTrigger,
+  useGSAP,
+} from "../lib/gsap";
 
 interface BakeryPageProps {
   onNavigate: (page: PageRoute) => void;
@@ -45,19 +50,22 @@ const LAMINATION_LAYERS = [
     id: 0,
     tag: "OUTER SHARD",
     title: "Caramelized Honey-Glaze Crust",
-    detail: "Egg-wash & espresso-milk glaze baked until mahogany-golden and audibly crisp.",
+    detail:
+      "Egg-wash & espresso-milk glaze baked until mahogany-golden and audibly crisp.",
   },
   {
     id: 1,
     tag: "27 LAMINATIONS",
     title: "84% Cultured Pasture Butter",
-    detail: "Three single folds lock paper-thin sheets of butter between extensible dough.",
+    detail:
+      "Three single folds lock paper-thin sheets of butter between extensible dough.",
   },
   {
     id: 2,
     tag: "OPEN HONEYCOMB",
     title: "72-Hour Cold Fermentation",
-    detail: "Slow wild-yeast relaxation creates custardy, lace-like interior alveoli.",
+    detail:
+      "Slow wild-yeast relaxation creates custardy, lace-like interior alveoli.",
   },
 ];
 
@@ -79,40 +87,132 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
     "Cardamom Knot",
     "Crumb Cookie",
   ]);
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+  const addedTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap
-        .timeline({ defaults: { ease: "power4.out" } })
-        .from(".bake-eyebrow", { y: 16, opacity: 0, duration: 0.6 })
-        .from(
-          ".bake-hero-line",
-          { yPercent: 115, opacity: 0, duration: 0.9, stagger: 0.12 },
-          "-=0.35"
-        )
-        .from(".bake-hero-sub", { y: 18, opacity: 0, duration: 0.65 }, "-=0.5")
-        .fromTo(
-          ".bake-hero-arch",
-          { y: 28, scale: 0.95, opacity: 0 },
-          { y: 0, scale: 1, opacity: 1, duration: 0.95, ease: "expo.out" },
-          0.18
-        );
-
-      gsap.from(".oven-card", {
-        y: 30,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.1,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".oven-grid",
-          start: "top 82%",
-          once: true,
-        },
-      });
-    }, rootRef);
-    return () => ctx.revert();
+    return () => {
+      Object.values(addedTimersRef.current).forEach((timerId) =>
+        window.clearTimeout(timerId)
+      );
+    };
   }, []);
+
+  const triggerAddedFeedback = (key: string) => {
+    setAddedIds((prev) => ({ ...prev, [key]: true }));
+    if (addedTimersRef.current[key]) {
+      window.clearTimeout(addedTimersRef.current[key]);
+    }
+    addedTimersRef.current[key] = window.setTimeout(() => {
+      setAddedIds((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      delete addedTimersRef.current[key];
+    }, 1200);
+  };
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { isDesktop, reduceMotion } = context.conditions ?? {};
+        if (reduceMotion) return;
+
+        // 1. Hero Entrance
+        gsap
+          .timeline({ defaults: { ease: "power4.out" } })
+          .from(".bake-eyebrow", { y: 16, autoAlpha: 0, duration: 0.6 })
+          .from(
+            ".bake-hero-line",
+            { yPercent: 115, autoAlpha: 0, duration: 0.9, stagger: 0.12 },
+            "-=0.35"
+          )
+          .from(".bake-hero-sub", { y: 18, autoAlpha: 0, duration: 0.65 }, "-=0.5")
+          .fromTo(
+            ".bake-hero-arch",
+            { y: 28, scale: 0.95, autoAlpha: 0 },
+            { y: 0, scale: 1, autoAlpha: 1, duration: 0.95, ease: "expo.out" },
+            0.18
+          );
+
+        if (isDesktop) {
+          gsap.to(".bake-hero-img", {
+            yPercent: -6,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".bake-hero-arch",
+              start: "top bottom",
+              end: "bottom top",
+              scrub: true,
+            },
+          });
+        }
+
+        // 2. Lamination Layer Cards — Batched Reveal
+        const laminationCards =
+          gsap.utils.toArray<HTMLElement>(".lamination-card");
+        if (laminationCards.length > 0) {
+          gsap.set(laminationCards, { y: 24, autoAlpha: 0 });
+          ScrollTrigger.batch(laminationCards, {
+            start: "top 86%",
+            once: true,
+            onEnter: (batch) =>
+              gsap.to(batch, {
+                y: 0,
+                autoAlpha: 1,
+                duration: 0.7,
+                stagger: 0.1,
+                ease: "expo.out",
+                overwrite: true,
+              }),
+          });
+        }
+
+        // 3. Oven Schedule Cards — Batched Reveal
+        const ovenCards = gsap.utils.toArray<HTMLElement>(".oven-card");
+        if (ovenCards.length > 0) {
+          gsap.set(ovenCards, { y: 30, autoAlpha: 0 });
+          ScrollTrigger.batch(ovenCards, {
+            start: "top 86%",
+            once: true,
+            onEnter: (batch) =>
+              gsap.to(batch, {
+                y: 0,
+                autoAlpha: 1,
+                duration: 0.75,
+                stagger: 0.09,
+                ease: "expo.out",
+                overwrite: true,
+              }),
+          });
+        }
+
+        // 4. Pastry Box Slots — Batched Reveal
+        const pastrySlots = gsap.utils.toArray<HTMLElement>(".pastry-slot-card");
+        if (pastrySlots.length > 0) {
+          gsap.set(pastrySlots, { y: 22, scale: 0.96, autoAlpha: 0 });
+          ScrollTrigger.batch(pastrySlots, {
+            start: "top 88%",
+            once: true,
+            onEnter: (batch) =>
+              gsap.to(batch, {
+                y: 0,
+                scale: 1,
+                autoAlpha: 1,
+                duration: 0.65,
+                stagger: 0.08,
+                ease: "expo.out",
+                overwrite: true,
+              }),
+          });
+        }
+      });
+    },
+    { scope: rootRef }
+  );
 
   const addPastryToSlot = (name: string) => {
     if (boxItems.length >= 4) {
@@ -122,7 +222,7 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
     }
   };
 
-  const handleOrderBox = () => {
+  const handleOrderBox = (feedbackKey: string) => {
     addItem({
       id: `pastry-box-${boxItems.join("-")}`,
       name: "Baker’s Morning Box of 4",
@@ -130,6 +230,7 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
       price: 15.5,
       image: "/assets/941ff.webp",
     });
+    triggerAddedFeedback(feedbackKey);
   };
 
   return (
@@ -142,7 +243,7 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
           </p>
 
           <h1
-            className="font-['DynaPuff:Bold'] text-[44px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[62px] xl:text-[74px]"
+            className="font-['DynaPuff:Bold'] text-[clamp(42px,5.4vw,76px)] font-bold leading-[1.02] tracking-[-0.025em] text-[#2b1b17]"
             style={{ fontVariationSettings: '"wdth" 100' }}
           >
             <span className="reveal-mask">
@@ -153,20 +254,25 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
             </span>
           </h1>
 
-          <p className="bake-hero-sub max-w-[560px] font-['Plus_Jakarta_Sans:Regular'] text-[17px] leading-[1.6] text-[#755d54] sm:text-[18px]">
+          <p className="bake-hero-sub tabular-nums max-w-[560px] font-['Plus_Jakarta_Sans:Regular'] text-[17px] leading-[1.6] text-[#755d54] sm:text-[18px]">
             Our bakers unlock the door at 4:00am while the street is still dark.
             Every croissant is sheeted, folded, and proofed in-house so it lands
             beside your flat white still warm from the stone deck.
           </p>
 
           <div className="bake-hero-sub flex flex-wrap items-center gap-4">
-            <MagneticButton onClick={handleOrderBox}>
-              {`Reserve Morning Box ($15.50)  ↗`}
+            <MagneticButton
+              onClick={() => handleOrderBox("hero-box")}
+              className="tabular-nums"
+            >
+              {addedIds["hero-box"]
+                ? "Added ✓"
+                : `Reserve Morning Box ($15.50)  ↗`}
             </MagneticButton>
             <button
               type="button"
               onClick={() => onNavigate("menu")}
-              className="cursor-pointer font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold text-[#b8292f] transition-transform duration-300 hover:translate-x-1"
+              className="cursor-pointer rounded-full px-2 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold text-[#b8292f] transition-transform duration-200 hover:translate-x-1 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb]"
             >
               {`Pair with Espresso Menu  →`}
             </button>
@@ -180,7 +286,7 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
               alt="Golden croissants and country sourdough loaves cooling on wire racks"
               decoding="async"
               fetchPriority="high"
-              className="size-full object-cover"
+              className="bake-hero-img h-[108%] w-full object-cover"
             />
           </div>
         </div>
@@ -205,8 +311,9 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
               </span>
               <button
                 type="button"
+                aria-pressed={expandedLayers}
                 onClick={() => setExpandedLayers((prev) => !prev)}
-                className="cursor-pointer rounded-full bg-[#f4dbd8] px-3.5 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f]"
+                className="tabular-nums cursor-pointer rounded-full bg-[#f4dbd8] px-3.5 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f] transition-all duration-150 hover:bg-[#b8292f] hover:text-[#faf4eb] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb]"
               >
                 {expandedLayers ? "Compress Layers" : "Explode 27 Layers"}
               </button>
@@ -282,7 +389,7 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
               ANATOMY OF OUR SIGNATURE BAKE
             </p>
             <h2
-              className="font-['DynaPuff:Bold'] text-[34px] font-bold leading-[1.12] text-[#2b1b17] sm:text-[44px]"
+              className="tabular-nums font-['DynaPuff:Bold'] text-[34px] font-bold leading-[1.12] text-[#2b1b17] sm:text-[44px]"
               style={{ fontVariationSettings: '"wdth" 100' }}
             >
               27 paper-thin sheets of golden patience.
@@ -295,22 +402,23 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
                   <button
                     key={layer.id}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => setActiveLayer(layer.id)}
-                    className={`cursor-pointer rounded-[22px] p-5 text-left transition-all duration-300 ${
+                    className={`lamination-card cursor-pointer rounded-[22px] p-5 text-left transition-all duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4dbd8] ${
                       selected
                         ? "bg-[#2b1b17] text-[#faf4eb] shadow-md"
                         : "bg-[#faf4eb]/90 text-[#2b1b17] hover:bg-[#fffdf9]"
                     }`}
                   >
                     <span
-                      className={`font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.08em] ${
+                      className={`tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.08em] ${
                         selected ? "text-[#e6b17a]" : "text-[#b8292f]"
                       }`}
                     >
                       {layer.tag}
                     </span>
                     <p
-                      className="mt-1 font-['DynaPuff:Bold'] text-[20px] font-bold"
+                      className="tabular-nums mt-1 font-['DynaPuff:Bold'] text-[20px] font-bold"
                       style={{ fontVariationSettings: '"wdth" 100' }}
                     >
                       {layer.title}
@@ -346,48 +454,59 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
           </div>
 
           <div className="oven-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {OVEN_SCHEDULE.map((batch) => (
-              <div
-                key={batch.time}
-                className="oven-card flex flex-col justify-between gap-5 rounded-[28px] border border-[#d9c9ba] bg-[#fffdf9] p-6 transition-transform duration-300 hover:-translate-y-1.5"
-              >
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-[#b8292f] px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#faf4eb]">
-                      {batch.time}
-                    </span>
-                    <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#755d54]">
-                      {batch.temp}
-                    </span>
-                  </div>
-                  <h3
-                    className="font-['DynaPuff:Bold'] text-[21px] font-bold leading-[1.15] text-[#2b1b17]"
-                    style={{ fontVariationSettings: '"wdth" 100' }}
-                  >
-                    {batch.name}
-                  </h3>
-                  <p className="font-['Plus_Jakarta_Sans:Regular'] text-[13px] leading-[1.55] text-[#755d54]">
-                    {batch.desc}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    addItem({
-                      id: `bake-${batch.time}`,
-                      name: batch.name,
-                      subtitle: `Oven Pull · ${batch.time}`,
-                      price: batch.price,
-                      image: "/assets/bakehouse-hero.webp",
-                    })
-                  }
-                  className="cursor-pointer rounded-full bg-[#faf4eb] py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#b8292f] transition-colors hover:bg-[#b8292f] hover:text-[#faf4eb]"
+            {OVEN_SCHEDULE.map((batch) => {
+              const batchKey = `oven-${batch.time}`;
+              const isAdded = Boolean(addedIds[batchKey]);
+              return (
+                <div
+                  key={batch.time}
+                  className="oven-card flex flex-col justify-between gap-5 rounded-[28px] border border-[#d9c9ba] bg-[#fffdf9] p-6 transition-transform duration-300 hover:-translate-y-1.5"
                 >
-                  {`Reserve Warm · $${batch.price.toFixed(2)}`}
-                </button>
-              </div>
-            ))}
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="tabular-nums rounded-full bg-[#b8292f] px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#faf4eb]">
+                        {batch.time}
+                      </span>
+                      <span className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#755d54]">
+                        {batch.temp}
+                      </span>
+                    </div>
+                    <h3
+                      className="tabular-nums font-['DynaPuff:Bold'] text-[21px] font-bold leading-[1.15] text-[#2b1b17]"
+                      style={{ fontVariationSettings: '"wdth" 100' }}
+                    >
+                      {batch.name}
+                    </h3>
+                    <p className="tabular-nums font-['Plus_Jakarta_Sans:Regular'] text-[13px] leading-[1.55] text-[#755d54]">
+                      {batch.desc}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addItem({
+                        id: `bake-${batch.time}`,
+                        name: batch.name,
+                        subtitle: `Oven Pull · ${batch.time}`,
+                        price: batch.price,
+                        image: "/assets/bakehouse-hero.webp",
+                      });
+                      triggerAddedFeedback(batchKey);
+                    }}
+                    className={`tabular-nums cursor-pointer rounded-full py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf9] ${
+                      isAdded
+                        ? "bg-[#2b1b17] text-[#faf4eb]"
+                        : "bg-[#faf4eb] text-[#b8292f] hover:bg-[#b8292f] hover:text-[#faf4eb]"
+                    }`}
+                  >
+                    {isAdded
+                      ? "Added ✓"
+                      : `Reserve Warm · $${batch.price.toFixed(2)}`}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -413,7 +532,7 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
                   key={choice.id}
                   type="button"
                   onClick={() => addPastryToSlot(choice.name)}
-                  className="cursor-pointer rounded-full border border-[#faf4eb]/25 px-4 py-2 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#faf4eb] transition-colors hover:border-[#e6b17a] hover:bg-[#faf4eb]/10"
+                  className="cursor-pointer rounded-full border border-[#faf4eb]/25 px-4 py-2 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#faf4eb] transition-all duration-150 hover:border-[#e6b17a] hover:bg-[#faf4eb]/10 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6b17a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#2b1b17]"
                 >
                   + {choice.name}
                 </button>
@@ -426,9 +545,9 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
               {boxItems.map((pastry, idx) => (
                 <div
                   key={`${pastry}-${idx}`}
-                  className="flex min-h-[104px] flex-col justify-between rounded-[20px] bg-[#faf4eb] p-4 text-[#2b1b17]"
+                  className="pastry-slot-card flex min-h-[104px] flex-col justify-between rounded-[20px] bg-[#faf4eb] p-4 text-[#2b1b17]"
                 >
-                  <span className="font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold text-[#b8292f]">
+                  <span className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold text-[#b8292f]">
                     SLOT 0{idx + 1}
                   </span>
                   <p className="font-['DynaPuff:Bold'] text-[15px] font-bold leading-[1.15]">
@@ -439,11 +558,17 @@ export default function BakeryPage({ onNavigate }: BakeryPageProps) {
             </div>
 
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-              <p className="font-['Plus_Jakarta_Sans:Bold'] text-[15px] font-bold text-[#f4dbd8]">
-                Box of 4 Artisanal Pastries · <span className="text-[#faf4eb]">$15.50</span>
+              <p className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[15px] font-bold text-[#f4dbd8]">
+                Box of 4 Artisanal Pastries ·{" "}
+                <span className="text-[#faf4eb]">$15.50</span>
               </p>
-              <MagneticButton variant="light" onClick={handleOrderBox}>
-                {`Add Box to Pickup Bag  ↗`}
+              <MagneticButton
+                variant="light"
+                onClick={() => handleOrderBox("pastry-box")}
+              >
+                {addedIds["pastry-box"]
+                  ? "Added ✓"
+                  : `Add Box to Pickup Bag  ↗`}
               </MagneticButton>
             </div>
           </div>

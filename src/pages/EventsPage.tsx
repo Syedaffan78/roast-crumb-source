@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import CoffeePourBridge from "../components/CoffeePourBridge";
 import MagneticButton from "../components/MagneticButton";
 import NextPagePourPortal from "../components/NextPagePourPortal";
 import type { PageRoute } from "../lib/cart";
-import { gsap } from "../lib/gsap";
+import { GSAP_MM_CONDITIONS, gsap, ScrollTrigger, useGSAP } from "../lib/gsap";
 
 interface EventsPageProps {
   onNavigate: (page: PageRoute) => void;
@@ -81,40 +81,47 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
 
   const currentTrack = VINYL_SIDES[trackIdx];
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap
-        .timeline({ defaults: { ease: "power4.out" } })
-        .from(".events-eyebrow", { y: 16, opacity: 0, duration: 0.6 })
-        .from(
-          ".events-hero-line",
-          { yPercent: 115, opacity: 0, duration: 0.9, stagger: 0.12 },
-          "-=0.35"
-        )
-        .from(".events-hero-sub", { y: 18, opacity: 0, duration: 0.65 }, "-=0.5")
-        .fromTo(
-          ".events-hero-arch",
-          { y: 28, scale: 0.95, opacity: 0 },
-          { y: 0, scale: 1, opacity: 1, duration: 0.95, ease: "expo.out" },
-          0.18
-        );
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { reduceMotion } = context.conditions!;
+        if (reduceMotion) return;
 
-      gsap.from(".gathering-card", {
-        y: 32,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.12,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".gatherings-grid",
-          start: "top 82%",
+        gsap
+          .timeline({ defaults: { ease: "power4.out" } })
+          .from(".events-eyebrow", { y: 16, autoAlpha: 0, duration: 0.6 })
+          .from(
+            ".events-hero-line",
+            { yPercent: 115, autoAlpha: 0, duration: 0.9, stagger: 0.12 },
+            "-=0.35"
+          )
+          .from(".events-hero-sub", { y: 18, autoAlpha: 0, duration: 0.65 }, "-=0.5")
+          .fromTo(
+            ".events-hero-arch",
+            { y: 28, scale: 0.95, autoAlpha: 0 },
+            { y: 0, scale: 1, autoAlpha: 1, duration: 0.95, ease: "expo.out" },
+            0.18
+          );
+
+        gsap.set(".gathering-card", { opacity: 0, y: 32 });
+        ScrollTrigger.batch(".gathering-card", {
+          start: "top 84%",
           once: true,
-        },
+          onEnter: (batch) =>
+            gsap.to(batch, {
+              opacity: 1,
+              y: 0,
+              duration: 0.75,
+              stagger: 0.12,
+              ease: "power3.out",
+              overwrite: true,
+            }),
+        });
       });
-    }, rootRef);
-
-    return () => ctx.revert();
-  }, []);
+    },
+    { scope: rootRef }
+  );
 
   const handleConfirmRsvp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +142,7 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
           </p>
 
           <h1
-            className="font-['DynaPuff:Bold'] text-[44px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[62px] xl:text-[72px]"
+            className="font-['DynaPuff:Bold'] text-[clamp(40px,5.2vw,72px)] font-bold leading-[1.04] tracking-[-0.025em] text-[#2b1b17]"
             style={{ fontVariationSettings: '"wdth" 100' }}
           >
             <span className="reveal-mask">
@@ -153,15 +160,18 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
           </p>
 
           <div className="events-hero-sub flex flex-wrap items-center gap-4">
-            <MagneticButton onClick={() => setRsvpTarget(GATHERINGS[0])}>
-              {`Reserve Friday Cupping (Free)  ↗`}
+            <MagneticButton
+              onClick={() => setRsvpTarget(GATHERINGS[0])}
+              className="active:scale-[0.98]"
+            >
+              {"Reserve Friday Cupping (Free)  ↗"}
             </MagneticButton>
             <button
               type="button"
               onClick={() => onNavigate("contact")}
-              className="cursor-pointer font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold text-[#b8292f] transition-transform duration-300 hover:translate-x-1"
+              className="cursor-pointer rounded-full px-2 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold text-[#b8292f] transition-all duration-200 hover:translate-x-1 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb]"
             >
-              {`Private Evening Hire  →`}
+              {"Private Evening Hire  →"}
             </button>
           </div>
         </div>
@@ -194,10 +204,10 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
           {/* Realistic Interactive Turntable Component */}
           <div className="flex flex-col items-center rounded-[32px] bg-[#2b1b17] p-7 text-[#faf4eb] shadow-[0_24px_60px_rgba(43,27,23,0.16)] sm:p-9 lg:col-span-6">
             <div className="mb-4 flex w-full items-center justify-between">
-              <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#e6b17a]">
+              <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#e6b17a] tabular-nums">
                 SUNDAY HI-FI DECK · SUNDAYS 8AM–1PM
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#faf4eb]/10 px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#faf4eb]/10 px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tabular-nums">
                 <span
                   className={`size-2 rounded-full ${
                     needleDown ? "bg-[#b8292f]" : "bg-[#755d54]"
@@ -227,8 +237,17 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
                   cy="212"
                   r="8"
                   fill={needleDown ? "#e6b17a" : "#8b7b73"}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={needleDown ? "Pause turntable" : "Start turntable"}
                   onClick={() => setNeedleDown((p) => !p)}
-                  className="cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setNeedleDown((p) => !p);
+                    }
+                  }}
+                  className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6b17a]"
                 />
 
                 {/* Spinning LP Platter */}
@@ -312,7 +331,7 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
               <button
                 type="button"
                 onClick={() => setNeedleDown((prev) => !prev)}
-                className="cursor-pointer rounded-full bg-[#b8292f] px-5 py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#faf4eb] transition-colors hover:bg-[#9c1f24]"
+                className="cursor-pointer rounded-full bg-[#b8292f] px-5 py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#faf4eb] transition-all duration-200 hover:bg-[#9c1f24] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6b17a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#2b1b17]"
               >
                 {needleDown ? "Lift Tonearm" : "Drop the Needle"}
               </button>
@@ -323,7 +342,7 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
                   setTrackIdx((prev) => (prev + 1) % VINYL_SIDES.length);
                   setNeedleDown(true);
                 }}
-                className="cursor-pointer rounded-full border border-[#faf4eb]/25 px-4 py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#faf4eb] hover:bg-[#faf4eb]/10"
+                className="cursor-pointer rounded-full border border-[#faf4eb]/25 px-4 py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#faf4eb] transition-all duration-200 hover:bg-[#faf4eb]/10 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6b17a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#2b1b17]"
               >
                 Flip Record Side  →
               </button>
@@ -348,7 +367,7 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
             </p>
 
             <div className="rounded-[24px] bg-[#faf4eb] p-6">
-              <p className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#b8292f]">
+              <p className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#b8292f] tabular-nums">
                 {currentTrack.side} · {currentTrack.bpm}
               </p>
               <p
@@ -390,10 +409,10 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
               >
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f]">
+                    <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f] tabular-nums">
                       {ev.day}
                     </span>
-                    <span className="rounded-full bg-[#f4dbd8] px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#2b1b17]">
+                    <span className="rounded-full bg-[#f4dbd8] px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#2b1b17] tabular-nums">
                       {spots} spots left
                     </span>
                   </div>
@@ -411,21 +430,21 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
                 </div>
 
                 <div className="flex flex-col gap-4 border-t border-[#d9c9ba]/60 pt-4">
-                  <div className="flex items-baseline justify-between font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold">
+                  <div className="flex items-baseline justify-between font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold tabular-nums">
                     <span className="text-[#2b1b17]">{ev.priceLabel}</span>
                     <span className="text-[#755d54]">{ev.duration}</span>
                   </div>
 
                   {isReserved ? (
-                    <div className="rounded-full bg-[#f4dbd8] py-3 text-center font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#b8292f]">
+                    <div className="rounded-full bg-[#f4dbd8] py-3 text-center font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#b8292f] tabular-nums">
                       Seat Reserved · See you at 24 Baker Lane!
                     </div>
                   ) : (
                     <MagneticButton
                       onClick={() => setRsvpTarget(ev)}
-                      className="w-full"
+                      className="w-full active:scale-[0.98]"
                     >
-                      {`Book a Seat  ↗`}
+                      {"Book a Seat  ↗"}
                     </MagneticButton>
                   )}
                 </div>
@@ -441,13 +460,19 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
               onClick={() => setRsvpTarget(null)}
               className="fixed inset-0 bg-[#2b1b17]/50"
             />
-            <div className="relative z-10 w-full max-w-[460px] rounded-[28px] bg-[#faf4eb] p-7 shadow-2xl">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="rsvp-modal-title"
+              className="relative z-10 w-full max-w-[460px] rounded-[28px] bg-[#faf4eb] p-7 shadow-2xl"
+            >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f]">
+                  <p className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f] tabular-nums">
                     {rsvpTarget.day}
                   </p>
                   <h3
+                    id="rsvp-modal-title"
                     className="mt-1 font-['DynaPuff:Bold'] text-[24px] font-bold text-[#2b1b17]"
                     style={{ fontVariationSettings: '"wdth" 100' }}
                   >
@@ -457,7 +482,8 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
                 <button
                   type="button"
                   onClick={() => setRsvpTarget(null)}
-                  className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-[#f4dbd8] font-['Plus_Jakarta_Sans:Bold'] text-[#b8292f]"
+                  aria-label="Close RSVP dialog"
+                  className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-[#f4dbd8] font-['Plus_Jakarta_Sans:Bold'] text-[#b8292f] transition-all duration-200 hover:bg-[#eac4c0] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb]"
                 >
                   ×
                 </button>
@@ -474,7 +500,7 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
                     placeholder="Alex Mercer"
-                    className="rounded-[14px] border border-[#d9c9ba] bg-[#fffdf9] px-4 py-3 font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] focus:border-[#b8292f] focus:outline-none"
+                    className="rounded-[14px] border border-[#d9c9ba] bg-[#fffdf9] px-4 py-3 font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] transition-colors focus-visible:border-[#b8292f] focus-visible:ring-2 focus-visible:ring-[#b8292f]/20 focus-visible:outline-none"
                   />
                 </label>
                 <label className="flex flex-col gap-1.5">
@@ -487,10 +513,13 @@ export default function EventsPage({ onNavigate }: EventsPageProps) {
                     value={guestEmail}
                     onChange={(e) => setGuestEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="rounded-[14px] border border-[#d9c9ba] bg-[#fffdf9] px-4 py-3 font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] focus:border-[#b8292f] focus:outline-none"
+                    className="rounded-[14px] border border-[#d9c9ba] bg-[#fffdf9] px-4 py-3 font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] transition-colors focus-visible:border-[#b8292f] focus-visible:ring-2 focus-visible:ring-[#b8292f]/20 focus-visible:outline-none"
                   />
                 </label>
-                <MagneticButton type="submit" className="mt-2 w-full">
+                <MagneticButton
+                  type="submit"
+                  className="mt-2 w-full tabular-nums active:scale-[0.98]"
+                >
                   {`Confirm Seat (${rsvpTarget.priceLabel})  ↗`}
                 </MagneticButton>
               </form>

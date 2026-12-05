@@ -3,11 +3,23 @@ import CoffeePourBridge from "../components/CoffeePourBridge";
 import MagneticButton from "../components/MagneticButton";
 import NextPagePourPortal from "../components/NextPagePourPortal";
 import { useCart, type PageRoute } from "../lib/cart";
-import { gsap } from "../lib/gsap";
+import {
+  gsap,
+  ScrollTrigger,
+  useGSAP,
+  GSAP_MM_CONDITIONS,
+} from "../lib/gsap";
 
 interface HomePageProps {
   onNavigate: (page: PageRoute) => void;
 }
+
+const HERO_TELEMETRY = [
+  "27 BUTTER LAYERS",
+  "4:00AM DECK OVEN",
+  "93.4°C BREW LAB",
+  "100% DIRECT TRADE",
+];
 
 const FAVOURITES = [
   {
@@ -38,6 +50,10 @@ const FAVOURITES = [
     tag: "WARM AT 9AM",
   },
 ];
+
+const STORY_COPY =
+  "We believe the best days start with small things done well. Thoughtfully sourced beans. Dough made by hand. And a proper hello when you walk through the door.";
+const STORY_WORDS = STORY_COPY.split(" ");
 
 const CRAFT_DESTINATIONS: {
   eyebrow: string;
@@ -78,16 +94,22 @@ const PROMISES = [
     num: "01",
     title: "Good beans, good people",
     desc: "Thoughtfully sourced coffee, roasted to bring out its best.",
+    img: "/assets/promise-beans.webp",
+    alt: "Gouache illustration of roasted coffee beans, a coffee cherry branch, and a small brass scoop",
   },
   {
     num: "02",
     title: "Early starts. Fresh bakes.",
     desc: "Hand-finished pastries and a kitchen that wakes up before you do.",
+    img: "/assets/promise-bake.webp",
+    alt: "Gouache illustration of a beechwood rolling pin beside a golden laminated butter croissant",
   },
   {
     num: "03",
     title: "Everyone’s a regular",
     desc: "A warm welcome, a comfy seat, and room to just be.",
+    img: "/assets/promise-regular.webp",
+    alt: "Gouache illustration of a speckled ceramic latte mug beside a vintage vinyl record sleeve",
   },
 ];
 
@@ -96,171 +118,288 @@ export default function HomePage({ onNavigate }: HomePageProps) {
   const { addItem } = useCart();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+  const addedTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      // 1. Hero Entrance Choreography
-      const heroTl = gsap.timeline({ defaults: { ease: "power4.out" } });
-      heroTl
-        .from(".hero-eyebrow", { y: 18, opacity: 0, duration: 0.65 })
-        .from(
-          ".hero-headline-line",
-          {
-            yPercent: 115,
-            opacity: 0,
-            duration: 0.9,
-            stagger: 0.12,
-            ease: "power4.out",
-          },
-          "-=0.4"
-        )
-        .from(
-          ".hero-sub-line",
-          { y: 20, opacity: 0, duration: 0.7, stagger: 0.08 },
-          "-=0.55"
-        )
-        .from(
-          ".hero-actions",
-          { y: 18, opacity: 0, duration: 0.65 },
-          "-=0.45"
-        )
-        .from(
-          ".hero-meta",
-          { y: 10, opacity: 0, duration: 0.5 },
-          "-=0.35"
-        )
-        .fromTo(
-          ".hero-arch",
-          { y: 28, scale: 0.94, opacity: 0 },
-          {
-            y: 0,
-            scale: 1,
-            opacity: 1,
-            duration: 1.0,
-            ease: "expo.out",
-          },
-          0.15
-        )
-        .from(
-          ".hero-arch-img",
-          { scale: 1.18, duration: 1.35, ease: "expo.out" },
-          0.15
-        )
-        .from(
-          ".hero-sticker",
-          {
-            scale: 0,
-            rotation: -35,
-            opacity: 0,
-            duration: 0.9,
-            ease: "elastic.out(1, 0.55)",
-          },
-          0.55
-        );
+    const timers = addedTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
 
-      // Scrubbed Hero Parallax + Sticker Rotation as you scroll down
+  const handleQuickAdd = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    item: (typeof FAVOURITES)[number]
+  ) => {
+    e.stopPropagation();
+    addItem({
+      id: item.id,
+      name: item.name,
+      subtitle: "Counter Pickup · Freshly Made",
+      price: item.numericPrice,
+      image: item.img,
+    });
+    setAddedIds((prev) => ({ ...prev, [item.id]: true }));
+    if (addedTimersRef.current[item.id]) {
+      window.clearTimeout(addedTimersRef.current[item.id]);
+    }
+    addedTimersRef.current[item.id] = window.setTimeout(() => {
+      setAddedIds((prev) => ({ ...prev, [item.id]: false }));
+      delete addedTimersRef.current[item.id];
+    }, 1250);
+  };
+
+  useGSAP(
+    () => {
       const mm = gsap.matchMedia();
-      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-        gsap.to(".hero-arch-img", {
-          yPercent: 10,
-          scale: 1.06,
-          ease: "none",
+
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { isDesktop, reduceMotion } = context.conditions ?? {
+          isDesktop: false,
+          reduceMotion: false,
+        };
+
+        if (reduceMotion) {
+          gsap.set(
+            [
+              ".hero-eyebrow",
+              ".hero-headline-line",
+              ".hero-sub-line",
+              ".hero-actions",
+              ".hero-telemetry",
+              ".hero-arch",
+              ".hero-sticker",
+              ".fav-heading-line",
+              ".fav-card",
+              ".story-line",
+              ".story-word",
+              ".story-cta",
+              ".craft-dest-card",
+              ".promises-title",
+              ".promise-item",
+              ".visit-banner-inner",
+              ".newsletter-inner",
+            ],
+            { opacity: 1, autoAlpha: 1, y: 0, yPercent: 0, scale: 1, clearProps: "transform" }
+          );
+          gsap.set(".promises-track-fill", { scaleX: 1 });
+          return;
+        }
+
+        // 1. Hero Entrance Choreography
+        const heroTl = gsap.timeline({ defaults: { ease: "power4.out" } });
+        heroTl
+          .from(".hero-eyebrow", { y: 18, autoAlpha: 0, duration: 0.65 })
+          .from(
+            ".hero-headline-line",
+            {
+              yPercent: 115,
+              autoAlpha: 0,
+              duration: 0.9,
+              stagger: 0.12,
+              ease: "power4.out",
+            },
+            "-=0.4"
+          )
+          .from(
+            ".hero-sub-line",
+            { y: 20, autoAlpha: 0, duration: 0.7, stagger: 0.08 },
+            "-=0.55"
+          )
+          .from(
+            ".hero-actions",
+            { y: 18, autoAlpha: 0, duration: 0.65 },
+            "-=0.45"
+          )
+          .from(
+            ".hero-telemetry",
+            { y: 12, autoAlpha: 0, duration: 0.55 },
+            "-=0.35"
+          )
+          .fromTo(
+            ".hero-arch",
+            { y: 28, scale: 0.94, autoAlpha: 0 },
+            {
+              y: 0,
+              scale: 1,
+              autoAlpha: 1,
+              duration: 1.0,
+              ease: "expo.out",
+            },
+            0.15
+          )
+          .from(
+            ".hero-arch-img",
+            { scale: 1.16, duration: 1.35, ease: "expo.out" },
+            0.15
+          )
+          .from(
+            ".hero-sticker",
+            {
+              scale: 0,
+              rotation: -35,
+              autoAlpha: 0,
+              duration: 0.9,
+              ease: "elastic.out(1, 0.55)",
+            },
+            0.55
+          );
+
+        // 2. Section Heading & Banner Reveals
+        gsap.from(".fav-heading-line", {
+          yPercent: 110,
+          autoAlpha: 0,
+          duration: 0.85,
+          stagger: 0.12,
+          ease: "power4.out",
           scrollTrigger: {
-            trigger: ".hero-section",
-            start: "top top",
-            end: "bottom top",
-            scrub: true,
-          },
-        });
-
-        gsap.to(".hero-sticker", {
-          rotation: 28,
-          y: -28,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".hero-section",
-            start: "top top",
-            end: "bottom top",
-            scrub: true,
-          },
-        });
-
-        // 2. Scrubbed Marquee Ribbon + Rotating Stars
-        gsap.to(".marquee-track", {
-          xPercent: -18,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".marquee-section",
-            start: "top bottom",
-            end: "bottom top",
-            scrub: 0.6,
-          },
-        });
-
-        gsap.to(".marquee-star", {
-          rotation: 360,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".marquee-section",
-            start: "top bottom",
-            end: "bottom top",
-            scrub: 0.5,
-          },
-        });
-      });
-
-      // 3. House Favourites — Curtain Wipe + Staggered Depth + Image Parallax
-      gsap.from(".fav-heading-line", {
-        yPercent: 110,
-        opacity: 0,
-        duration: 0.85,
-        stagger: 0.12,
-        ease: "power4.out",
-        scrollTrigger: {
-          trigger: ".fav-section",
-          start: "top 80%",
-          once: true,
-        },
-      });
-
-      gsap.utils.toArray<HTMLElement>(".fav-card").forEach((card, i) => {
-        const imgWrap = card.querySelector(".fav-img-wrap");
-        const img = card.querySelector(".fav-img");
-        const details = card.querySelector(".fav-details");
-
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: card,
-            start: "top 84%",
+            trigger: ".fav-section",
+            start: "top 82%",
             once: true,
           },
         });
 
-        tl.fromTo(
-          imgWrap,
-          { y: 36, opacity: 0, scale: 0.96 },
-          {
-            y: 0,
-            opacity: 1,
-            scale: 1,
-            duration: 0.85,
-            delay: i * 0.1,
-            ease: "expo.out",
-          }
-        )
-          .from(
-            img,
-            { scale: 1.22, duration: 1.1, ease: "expo.out" },
-            "<"
-          )
-          .from(
-            details,
-            { y: 20, opacity: 0, duration: 0.65, ease: "power3.out" },
-            "-=0.55"
-          );
+        gsap.from(".story-line", {
+          yPercent: 110,
+          autoAlpha: 0,
+          duration: 0.85,
+          stagger: 0.14,
+          ease: "power4.out",
+          scrollTrigger: {
+            trigger: ".story-copy",
+            start: "top 80%",
+            once: true,
+          },
+        });
 
-        if (img) {
-          mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".story-cta", {
+          y: 20,
+          autoAlpha: 0,
+          duration: 0.75,
+          delay: 0.15,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".story-copy",
+            start: "top 78%",
+            once: true,
+          },
+        });
+
+        gsap.from(".promises-title", {
+          y: 28,
+          autoAlpha: 0,
+          duration: 0.8,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".promises-section",
+            start: "top 82%",
+            once: true,
+          },
+        });
+
+        gsap.from(".visit-banner-inner", {
+          y: 34,
+          autoAlpha: 0,
+          duration: 0.85,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".visit-banner",
+            start: "top 85%",
+            once: true,
+          },
+        });
+
+        gsap.from(".newsletter-inner", {
+          y: 28,
+          autoAlpha: 0,
+          duration: 0.8,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".newsletter-section",
+            start: "top 86%",
+            once: true,
+          },
+        });
+
+        // 3. ScrollTrigger.batch() for Favourites, Craft Destinations & Promises
+        const batchConfigs = [
+          { selector: ".fav-card", y: 36, stagger: 0.12 },
+          { selector: ".craft-dest-card", y: 32, stagger: 0.12 },
+          { selector: ".promise-item", y: 32, stagger: 0.14 },
+        ];
+
+        batchConfigs.forEach(({ selector, y, stagger }) => {
+          const targets = gsap.utils.toArray<HTMLElement>(selector);
+          if (!targets.length) return;
+          gsap.set(targets, { autoAlpha: 0, y });
+          ScrollTrigger.batch(targets, {
+            start: "top 86%",
+            once: true,
+            onEnter: (batch) => {
+              gsap.to(batch, {
+                autoAlpha: 1,
+                y: 0,
+                duration: 0.85,
+                stagger,
+                ease: "expo.out",
+                overwrite: true,
+              });
+            },
+          });
+        });
+
+        // 4. Desktop-only Scrubbed Parallax, Marquee, Story Word Reveal & Track Fill
+        if (isDesktop) {
+          gsap.to(".hero-arch-img", {
+            yPercent: 10,
+            scale: 1.06,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".hero-section",
+              start: "top top",
+              end: "bottom top",
+              scrub: true,
+            },
+          });
+
+          gsap.to(".hero-sticker", {
+            rotation: 28,
+            y: -28,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".hero-section",
+              start: "top top",
+              end: "bottom top",
+              scrub: true,
+            },
+          });
+
+          gsap.to(".marquee-track", {
+            xPercent: -18,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".marquee-section",
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.6,
+            },
+          });
+
+          gsap.to(".marquee-star", {
+            rotation: 360,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".marquee-section",
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.5,
+            },
+          });
+
+          gsap.utils.toArray<HTMLElement>(".fav-card").forEach((card) => {
+            const img = card.querySelector(".fav-img");
+            if (!img) return;
             gsap.to(img, {
               yPercent: -8,
               ease: "none",
@@ -272,135 +411,102 @@ export default function HomePage({ onNavigate }: HomePageProps) {
               },
             });
           });
-        }
-      });
 
-      // 4. Our Story — GPU Scale Morph + Sequential Chapter Lines
-      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-        gsap.fromTo(
-          ".story-arch",
-          { scale: 0.9 },
-          {
-            scale: 1,
+          gsap.fromTo(
+            ".story-arch",
+            { scale: 0.9 },
+            {
+              scale: 1,
+              ease: "none",
+              scrollTrigger: {
+                trigger: ".story-section",
+                start: "top 85%",
+                end: "center center",
+                scrub: 0.8,
+              },
+            }
+          );
+
+          gsap.to(".story-arch-img", {
+            yPercent: -8,
+            scale: 1.08,
             ease: "none",
             scrollTrigger: {
               trigger: ".story-section",
-              start: "top 85%",
-              end: "center center",
-              scrub: 0.8,
+              start: "top bottom",
+              end: "bottom top",
+              scrub: true,
             },
-          }
-        );
+          });
 
-        gsap.to(".story-arch-img", {
-          yPercent: -8,
-          scale: 1.08,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".story-section",
-            start: "top bottom",
-            end: "bottom top",
-            scrub: true,
-          },
-        });
-      });
+          // MotionSites scroll-linked word-by-word opacity reveal
+          gsap.fromTo(
+            ".story-word",
+            { opacity: 0.25 },
+            {
+              opacity: 1,
+              ease: "none",
+              stagger: 0.08,
+              scrollTrigger: {
+                trigger: ".story-body",
+                start: "top 82%",
+                end: "bottom 52%",
+                scrub: 0.5,
+              },
+            }
+          );
 
-      gsap.from(".story-line", {
-        yPercent: 110,
-        opacity: 0,
-        duration: 0.85,
-        stagger: 0.14,
-        ease: "power4.out",
-        scrollTrigger: {
-          trigger: ".story-copy",
-          start: "top 78%",
-          once: true,
-        },
-      });
+          gsap.fromTo(
+            ".promises-track-fill",
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              ease: "none",
+              scrollTrigger: {
+                trigger: ".promises-section",
+                start: "top 78%",
+                end: "center 55%",
+                scrub: 0.6,
+              },
+            }
+          );
+        } else {
+          // Mobile: crisp non-scrubbed word-by-word reveal
+          gsap.fromTo(
+            ".story-word",
+            { opacity: 0.25 },
+            {
+              opacity: 1,
+              duration: 0.45,
+              stagger: 0.03,
+              ease: "power2.out",
+              scrollTrigger: {
+                trigger: ".story-body",
+                start: "top 84%",
+                once: true,
+              },
+            }
+          );
 
-      gsap.from(".story-body", {
-        y: 24,
-        opacity: 0,
-        duration: 0.8,
-        delay: 0.25,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".story-copy",
-          start: "top 78%",
-          once: true,
-        },
-      });
-
-      // 5. Little Things — Scrubbed Connecting Progress Line + Numbered Chapters
-      gsap.from(".promises-title", {
-        y: 28,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".promises-section",
-          start: "top 82%",
-          once: true,
-        },
-      });
-
-      gsap.fromTo(
-        ".promises-track-fill",
-        { scaleX: 0 },
-        {
-          scaleX: 1,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".promises-section",
-            start: "top 78%",
-            end: "center 55%",
-            scrub: 0.6,
-          },
+          gsap.fromTo(
+            ".promises-track-fill",
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              duration: 0.9,
+              ease: "power3.out",
+              scrollTrigger: {
+                trigger: ".promises-section",
+                start: "top 80%",
+                once: true,
+              },
+            }
+          );
         }
-      );
-
-      gsap.from(".promise-item", {
-        y: 36,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.15,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".promises-grid",
-          start: "top 82%",
-          once: true,
-        },
       });
-
-      // 6. Visit Banner — Scrubbed Scale Reveal
-      gsap.from(".visit-banner-inner", {
-        y: 34,
-        opacity: 0,
-        duration: 0.85,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".visit-banner",
-          start: "top 85%",
-          once: true,
-        },
-      });
-
-      // 7. Newsletter Reveal
-      gsap.from(".newsletter-inner", {
-        y: 28,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".newsletter-section",
-          start: "top 86%",
-          once: true,
-        },
-      });
-    }, rootRef);
-
-    return () => ctx.revert();
-  }, []);
+    },
+    { scope: rootRef }
+  );
 
   const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -411,14 +517,19 @@ export default function HomePage({ onNavigate }: HomePageProps) {
 
   return (
     <div ref={rootRef} className="relative z-10 w-full overflow-hidden bg-transparent">
+      <div
+        className="paper-grain pointer-events-none fixed inset-0 z-0"
+        aria-hidden="true"
+      />
+
       {/* HERO */}
-      <section className="hero-section mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 px-6 py-10 md:px-[48px] lg:grid-cols-12 lg:gap-[56px] lg:px-[72px] lg:py-[48px]">
+      <section className="hero-section relative z-10 mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 px-6 py-10 md:px-[48px] lg:grid-cols-12 lg:gap-[56px] lg:px-[72px] lg:py-[48px]">
         <div className="flex flex-col items-start gap-[24px] lg:col-span-6">
-          <p className="hero-eyebrow font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55] tracking-[0.04em] text-[#b8292f]">
+          <p className="hero-eyebrow font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55] tracking-[0.06em] text-[#b8292f]">
             YOUR DAILY DOSE OF SOMETHING GOOD
           </p>
           <h1
-            className="font-['DynaPuff:Bold'] text-[48px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[64px] xl:text-[78px]"
+            className="font-['DynaPuff:Bold'] text-[clamp(44px,5.4vw,80px)] font-bold leading-[0.98] tracking-[-0.025em] text-[#2b1b17]"
             style={{ fontVariationSettings: '"wdth" 100' }}
           >
             <span className="reveal-mask">
@@ -443,14 +554,26 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             <button
               type="button"
               onClick={() => onNavigate("contact")}
-              className="group inline-flex cursor-pointer items-center gap-1 font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold leading-[1.55] text-[#b8292f] transition-transform duration-300 hover:translate-x-1"
+              className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-1 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold leading-[1.55] text-[#b8292f] transition-transform duration-300 hover:translate-x-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#b8292f]"
             >
               {`Come say hello  →`}
             </button>
           </div>
-          <p className="hero-meta whitespace-pre-wrap font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold leading-[1.55] text-[#755d54]">
-            {`FRESHLY BREWED  ·  BAKED DAILY  ·  ALWAYS WELCOMING`}
-          </p>
+          <div
+            aria-label="Roastery and bakehouse craft telemetry"
+            className="hero-telemetry flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[#d9c9ba]/80 pt-3.5 font-['Plus_Jakarta_Sans:Bold'] text-[10.5px] font-bold leading-[1.5] tracking-[0.08em] text-[#755d54] tabular-nums"
+          >
+            {HERO_TELEMETRY.map((metric, idx) => (
+              <React.Fragment key={metric}>
+                <span>{metric}</span>
+                {idx < HERO_TELEMETRY.length - 1 && (
+                  <span aria-hidden="true" className="text-[#b8292f]">
+                    ·
+                  </span>
+                )}
+              </React.Fragment>
+            ))}
+          </div>
         </div>
 
         <div className="relative mx-auto w-full max-w-[556px] lg:col-span-6">
@@ -510,14 +633,14 @@ export default function HomePage({ onNavigate }: HomePageProps) {
       />
 
       {/* HOUSE FAVOURITES */}
-      <section className="fav-section mx-auto flex w-full max-w-[1440px] flex-col gap-[32px] px-6 py-[64px] md:px-[48px] lg:px-[72px] lg:py-[80px]">
+      <section className="fav-section relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-[32px] px-6 py-[64px] md:px-[48px] lg:px-[72px] lg:py-[80px]">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="flex flex-col gap-[12px]">
-            <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55] text-[#b8292f]">
+            <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55] tracking-[0.06em] text-[#b8292f]">
               THE REGULARS’ REGULARS
             </p>
             <h2
-              className="font-['DynaPuff:Bold'] text-[36px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[46px]"
+              className="font-['DynaPuff:Bold'] text-[36px] font-bold leading-[1.08] tracking-[-0.02em] text-[#2b1b17] sm:text-[46px]"
               style={{ fontVariationSettings: '"wdth" 100' }}
             >
               <span className="reveal-mask">
@@ -531,70 +654,69 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           <button
             type="button"
             onClick={() => onNavigate("menu")}
-            className="w-fit cursor-pointer font-['Plus_Jakarta_Sans:Bold'] text-[15px] font-bold leading-[1.55] text-[#b8292f] transition-transform duration-300 hover:translate-x-1"
+            className="w-fit cursor-pointer rounded-full px-1 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[15px] font-bold leading-[1.55] text-[#b8292f] transition-transform duration-300 hover:translate-x-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#b8292f]"
           >
             {`See the full menu  ↗`}
           </button>
         </div>
 
         <div className="grid grid-cols-1 gap-[24px] md:grid-cols-3">
-          {FAVOURITES.map((item) => (
-            <article
-              key={item.name}
-              onClick={() => onNavigate("menu")}
-              className="fav-card group flex cursor-pointer flex-col gap-[20px]"
-            >
-              <div className="fav-img-wrap relative h-[280px] w-full overflow-hidden rounded-[28px] sm:h-[300px]">
-                <img
-                  alt={item.name}
-                  className="fav-img h-[112%] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  decoding="async"
-                  loading="lazy"
-                  src={item.img}
-                />
-                <span className="absolute left-4 top-4 rounded-full bg-[#faf4eb]/95 px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.06em] text-[#b8292f] opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                  {item.tag}
-                </span>
-              </div>
-              <div className="fav-details flex flex-col gap-[8px]">
-                <h3
-                  className="font-['DynaPuff:Bold'] text-[25px] font-bold leading-[1.1] text-[#2b1b17] transition-colors duration-200 group-hover:text-[#b8292f]"
-                  style={{ fontVariationSettings: '"wdth" 100' }}
-                >
-                  {item.name}
-                </h3>
-                <p className="font-['Plus_Jakarta_Sans:Regular'] text-[14px] leading-[1.55] text-[#755d54]">
-                  {item.desc}
-                </p>
-                <div className="flex items-center justify-between pt-1">
-                  <p className="font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold leading-[1.55] text-[#b8292f]">
-                    {item.price}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      addItem({
-                        id: item.id,
-                        name: item.name,
-                        subtitle: "Counter Pickup · Freshly Made",
-                        price: item.numericPrice,
-                        image: item.img,
-                      });
-                    }}
-                    className="cursor-pointer rounded-full bg-[#f4dbd8] px-3.5 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#b8292f] transition-colors hover:bg-[#b8292f] hover:text-[#faf4eb]"
-                  >
-                    + Add to Bag
-                  </button>
+          {FAVOURITES.map((item) => {
+            const isAdded = Boolean(addedIds[item.id]);
+            return (
+              <article
+                key={item.name}
+                onClick={() => onNavigate("menu")}
+                className="fav-card group flex cursor-pointer flex-col gap-[20px]"
+              >
+                <div className="fav-img-wrap relative h-[280px] w-full overflow-hidden rounded-[28px] sm:h-[300px]">
+                  <img
+                    alt={item.name}
+                    className="fav-img h-[112%] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    decoding="async"
+                    loading="lazy"
+                    src={item.img}
+                  />
+                  <span className="absolute left-4 top-4 rounded-full bg-[#faf4eb]/95 px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.06em] text-[#b8292f] tabular-nums opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    {item.tag}
+                  </span>
                 </div>
-              </div>
-            </article>
-          ))}
+                <div className="fav-details flex flex-col gap-[8px]">
+                  <h3
+                    className="font-['DynaPuff:Bold'] text-[25px] font-bold leading-[1.1] text-[#2b1b17] transition-colors duration-200 group-hover:text-[#b8292f]"
+                    style={{ fontVariationSettings: '"wdth" 100' }}
+                  >
+                    {item.name}
+                  </h3>
+                  <p className="font-['Plus_Jakarta_Sans:Regular'] text-[14px] leading-[1.55] text-[#755d54]">
+                    {item.desc}
+                  </p>
+                  <div className="flex items-center justify-between pt-1">
+                    <p className="font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold leading-[1.55] text-[#b8292f] tabular-nums">
+                      {item.price}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={(e) => handleQuickAdd(e, item)}
+                      aria-live="polite"
+                      className={`cursor-pointer rounded-full px-3.5 py-1.5 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold transition-all duration-200 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b8292f] ${
+                        isAdded
+                          ? "bg-[#2b1b17] text-[#faf4eb] scale-[1.03]"
+                          : "bg-[#f4dbd8] text-[#b8292f] hover:bg-[#b8292f] hover:text-[#faf4eb]"
+                      }`}
+                    >
+                      {isAdded ? "+ Added!" : "+ Add to Bag"}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
-      {/* OUR STORY — SCRUBBED ARCH MORPH */}
-      <section className="story-section w-full bg-[#f4dbd8]/92">
+      {/* OUR STORY — SCRUBBED ARCH MORPH & WORD-BY-WORD REVEAL */}
+      <section className="story-section relative z-10 w-full bg-[#f4dbd8]/92">
         <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 px-6 py-[64px] md:px-[48px] lg:grid-cols-12 lg:gap-[80px] lg:px-[72px] lg:py-[72px]">
           <div className="lg:col-span-6">
             <div className="story-arch relative h-[360px] w-full overflow-hidden rounded-[100px] sm:h-[480px] sm:rounded-[140px]">
@@ -609,11 +731,11 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           </div>
 
           <div className="story-copy flex flex-col items-start gap-[24px] lg:col-span-6">
-            <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55] text-[#b8292f]">
+            <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55] tracking-[0.06em] text-[#b8292f]">
               MORE THAN A COFFEE STOP
             </p>
             <h2
-              className="font-['DynaPuff:Bold'] text-[34px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[44px]"
+              className="font-['DynaPuff:Bold'] text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-[#2b1b17] sm:text-[44px]"
               style={{ fontVariationSettings: '"wdth" 100' }}
             >
               <span className="reveal-mask">
@@ -626,12 +748,15 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                 <span className="story-line reveal-line">Your kind of place.</span>
               </span>
             </h2>
-            <p className="story-body font-['Plus_Jakarta_Sans:Regular'] text-[17px] leading-[1.55] text-[#755d54]">
-              We believe the best days start with small things done well.
-              Thoughtfully sourced beans. Dough made by hand. And a proper
-              hello when you walk through the door.
+            <p className="story-body font-['Plus_Jakarta_Sans:Regular'] text-[18px] leading-[1.6] text-[#2b1b17]/85 sm:text-[19px]">
+              {STORY_WORDS.map((word, idx) => (
+                <span key={`${word}-${idx}`} className="story-word inline-block">
+                  {word}
+                  {idx < STORY_WORDS.length - 1 ? "\u00A0" : ""}
+                </span>
+              ))}
             </p>
-            <div className="story-body">
+            <div className="story-cta">
               <MagneticButton onClick={() => onNavigate("about")}>
                 {`A little about us  ↗`}
               </MagneticButton>
@@ -641,13 +766,13 @@ export default function HomePage({ onNavigate }: HomePageProps) {
       </section>
 
       {/* BEYOND THE COUNTER — ROASTERY, BAKEHOUSE & GATHERINGS */}
-      <section className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-6 py-[72px] md:px-[48px] lg:px-[72px]">
+      <section className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-6 py-[72px] md:px-[48px] lg:px-[72px]">
         <div className="flex flex-col gap-2">
           <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold tracking-[0.06em] text-[#b8292f]">
             THE FULL HOUSE EXPERIENCE
           </p>
           <h2
-            className="font-['DynaPuff:Bold'] text-[34px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[44px]"
+            className="font-['DynaPuff:Bold'] text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-[#2b1b17] sm:text-[44px]"
             style={{ fontVariationSettings: '"wdth" 100' }}
           >
             Roastery, Bakehouse &amp; Analog Sundays.
@@ -659,7 +784,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             <article
               key={dest.target}
               onClick={() => onNavigate(dest.target)}
-              className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-[28px] border border-[#d9c9ba] bg-[#fffdf9] transition-transform duration-300 hover:-translate-y-1.5"
+              className="craft-dest-card group flex cursor-pointer flex-col justify-between overflow-hidden rounded-[28px] border border-[#d9c9ba] bg-[#fffdf9] transition-transform duration-300 hover:-translate-y-1.5"
             >
               <div>
                 <div className="h-[220px] w-full overflow-hidden">
@@ -672,11 +797,11 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                   />
                 </div>
                 <div className="flex flex-col gap-2.5 p-6">
-                  <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.06em] text-[#b8292f]">
+                  <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.06em] text-[#b8292f] tabular-nums">
                     {dest.eyebrow}
                   </span>
                   <h3
-                    className="font-['DynaPuff:Bold'] text-[22px] font-bold leading-[1.15] text-[#2b1b17] group-hover:text-[#b8292f]"
+                    className="font-['DynaPuff:Bold'] text-[22px] font-bold leading-[1.15] text-[#2b1b17] transition-colors duration-200 group-hover:text-[#b8292f]"
                     style={{ fontVariationSettings: '"wdth" 100' }}
                   >
                     {dest.title}
@@ -696,10 +821,10 @@ export default function HomePage({ onNavigate }: HomePageProps) {
         </div>
       </section>
 
-      {/* LITTLE THINGS — PROGRESSIVE TIMELINE */}
-      <section className="promises-section mx-auto flex w-full max-w-[1440px] flex-col items-center gap-[36px] px-6 py-[64px] md:px-[48px] lg:px-[72px] lg:py-[72px]">
+      {/* LITTLE THINGS — PROGRESSIVE TIMELINE WITH BESPOKE SPOT ILLUSTRATIONS */}
+      <section className="promises-section relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center gap-[36px] px-6 py-[64px] md:px-[48px] lg:px-[72px] lg:py-[72px]">
         <h2
-          className="promises-title text-center font-['DynaPuff:Bold'] text-[32px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[40px]"
+          className="promises-title text-center font-['DynaPuff:Bold'] text-[32px] font-bold leading-[1.08] tracking-[-0.02em] text-[#2b1b17] sm:text-[40px]"
           style={{ fontVariationSettings: '"wdth" 100' }}
         >
           Little things. Done with love.
@@ -709,20 +834,34 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           <div className="promises-track-fill h-full w-full origin-left bg-[#b8292f]" />
         </div>
 
-        <div className="promises-grid grid w-full grid-cols-1 gap-8 md:grid-cols-3 md:gap-[48px]">
+        <div className="promises-grid grid w-full grid-cols-1 gap-8 md:grid-cols-3 md:gap-[40px]">
           {PROMISES.map((p) => (
             <div
               key={p.num}
-              className="promise-item flex flex-col gap-[16px] rounded-[24px] p-4 transition-colors duration-300 hover:bg-[#f4dbd8]/35"
+              className="promise-item group flex flex-col gap-[16px] rounded-[28px] border border-[#d9c9ba]/60 bg-[#faf4eb] p-6 transition-colors duration-300 hover:bg-[#f4dbd8]/35"
             >
-              <p
-                className="font-['DynaPuff:Bold'] text-[20px] font-bold leading-[1.1] text-[#b8292f]"
-                style={{ fontVariationSettings: '"wdth" 100' }}
-              >
-                {p.num}
-              </p>
+              <div className="flex items-center justify-between">
+                <p
+                  className="font-['DynaPuff:Bold'] text-[20px] font-bold leading-[1.1] text-[#b8292f] tabular-nums"
+                  style={{ fontVariationSettings: '"wdth" 100' }}
+                >
+                  {p.num}
+                </p>
+                <span className="h-[1px] w-10 bg-[#d9c9ba]" aria-hidden="true" />
+              </div>
+              <div className="flex w-full items-center justify-center py-1">
+                <div className="size-[168px] overflow-hidden rounded-[20px] shadow-[0_10px_28px_rgba(43,27,23,0.07)]">
+                  <img
+                    src={p.img}
+                    alt={p.alt}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full rounded-[20px] object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  />
+                </div>
+              </div>
               <h3
-                className="font-['DynaPuff:Bold'] text-[23px] font-bold leading-[1.1] text-[#2b1b17]"
+                className="font-['DynaPuff:Bold'] text-[23px] font-bold leading-[1.12] text-[#2b1b17]"
                 style={{ fontVariationSettings: '"wdth" 100' }}
               >
                 {p.title}
@@ -736,14 +875,14 @@ export default function HomePage({ onNavigate }: HomePageProps) {
       </section>
 
       {/* VISIT BANNER */}
-      <section className="visit-banner w-full bg-[#b8292f] text-[#faf4eb]">
+      <section className="visit-banner relative z-10 w-full bg-[#b8292f] text-[#faf4eb]">
         <div className="visit-banner-inner mx-auto flex w-full max-w-[1440px] flex-col items-start justify-between gap-8 px-6 py-[64px] md:flex-row md:items-center md:px-[48px] lg:px-[72px] lg:py-[72px]">
           <div className="flex flex-col gap-[20px]">
-            <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55]">
+            <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.55] tracking-[0.06em]">
               THERE’S A SEAT WITH YOUR NAME ON IT
             </p>
             <h2
-              className="font-['DynaPuff:Bold'] text-[36px] font-bold leading-[1.1] sm:text-[48px]"
+              className="font-['DynaPuff:Bold'] text-[36px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[48px]"
               style={{ fontVariationSettings: '"wdth" 100' }}
             >
               Good days start here.
@@ -759,7 +898,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
       </section>
 
       {/* NEWSLETTER */}
-      <section className="newsletter-section mx-auto w-full max-w-[1440px] px-6 py-[64px] md:px-[48px] lg:px-[72px]">
+      <section className="newsletter-section relative z-10 mx-auto w-full max-w-[1440px] px-6 py-[64px] md:px-[48px] lg:px-[72px]">
         <div className="newsletter-inner flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
           <div className="flex flex-col gap-[12px]">
             <h2
@@ -788,7 +927,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Your email address"
-                className="w-full rounded-[40px] border border-[#755d54] bg-transparent px-[24px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] focus:border-[#b8292f] focus:outline-none sm:w-[286px]"
+                className="w-full rounded-[40px] border border-[#755d54] bg-transparent px-[24px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] focus:border-[#b8292f] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f]/30 sm:w-[286px]"
               />
               <MagneticButton type="submit">{`Count me in  ↗`}</MagneticButton>
             </form>

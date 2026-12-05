@@ -3,7 +3,12 @@ import CoffeePourBridge from "../components/CoffeePourBridge";
 import MagneticButton from "../components/MagneticButton";
 import NextPagePourPortal from "../components/NextPagePourPortal";
 import { useCart, type PageRoute } from "../lib/cart";
-import { gsap } from "../lib/gsap";
+import {
+  GSAP_MM_CONDITIONS,
+  gsap,
+  ScrollTrigger,
+  useGSAP,
+} from "../lib/gsap";
 
 interface RoasteryPageProps {
   onNavigate: (page: PageRoute) => void;
@@ -218,9 +223,13 @@ function computePolygonPoints(
     .join(" ");
 }
 
+const INITIAL_RADAR_POINTS = computePolygonPoints(COFFEE_LOTS[0].radar, 82);
+
 export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
   const uid = useId().replace(/:/g, "");
   const rootRef = useRef<HTMLDivElement>(null);
+  const radarPolyRef = useRef<SVGPolygonElement>(null);
+  const prevRadarRef = useRef<number[]>([...COFFEE_LOTS[0].radar]);
   const { addItem } = useCart();
 
   const [selectedLotIdx, setSelectedLotIdx] = useState(0);
@@ -231,57 +240,162 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
   const [doseGrams, setDoseGrams] = useState(18);
   const [pouringSim, setPouringSim] = useState(false);
   const [brewStage, setBrewStage] = useState(0);
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+  const addedTimersRef = useRef<Record<string, number>>({});
 
   const selectedLot = COFFEE_LOTS[selectedLotIdx];
   const activePreset = BREW_PRESETS[method];
   const targetWater = Math.round(doseGrams * activePreset.ratio);
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap
-        .timeline({ defaults: { ease: "power4.out" } })
-        .from(".roast-eyebrow", { y: 16, opacity: 0, duration: 0.6 })
-        .from(
-          ".roast-hero-line",
-          { yPercent: 115, opacity: 0, duration: 0.9, stagger: 0.12 },
-          "-=0.35"
-        )
-        .from(".roast-hero-sub", { y: 18, opacity: 0, duration: 0.65 }, "-=0.5")
-        .fromTo(
-          ".roast-hero-arch",
-          { y: 28, scale: 0.95, opacity: 0 },
-          { y: 0, scale: 1, opacity: 1, duration: 0.95, ease: "expo.out" },
-          0.18
-        );
-
-      gsap.from(".lot-card", {
-        y: 34,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.1,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".lots-grid",
-          start: "top 82%",
-          once: true,
-        },
-      });
-
-      gsap.from(".brew-lab-panel", {
-        y: 36,
-        opacity: 0,
-        duration: 0.85,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".brew-lab-section",
-          start: "top 80%",
-          once: true,
-        },
-      });
-    }, rootRef);
-
-    return () => ctx.revert();
+    return () => {
+      Object.values(addedTimersRef.current).forEach((timerId) =>
+        window.clearTimeout(timerId)
+      );
+    };
   }, []);
+
+  const triggerAddedFeedback = (key: string) => {
+    setAddedIds((prev) => ({ ...prev, [key]: true }));
+    if (addedTimersRef.current[key]) {
+      window.clearTimeout(addedTimersRef.current[key]);
+    }
+    addedTimersRef.current[key] = window.setTimeout(() => {
+      setAddedIds((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      delete addedTimersRef.current[key];
+    }, 1200);
+  };
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { isDesktop, reduceMotion } = context.conditions ?? {};
+        if (reduceMotion) return;
+
+        // 1. Hero Entrance
+        gsap
+          .timeline({ defaults: { ease: "power4.out" } })
+          .from(".roast-eyebrow", { y: 16, autoAlpha: 0, duration: 0.6 })
+          .from(
+            ".roast-hero-line",
+            { yPercent: 115, autoAlpha: 0, duration: 0.9, stagger: 0.12 },
+            "-=0.35"
+          )
+          .from(".roast-hero-sub", { y: 18, autoAlpha: 0, duration: 0.65 }, "-=0.5")
+          .fromTo(
+            ".roast-hero-arch",
+            { y: 28, scale: 0.95, autoAlpha: 0 },
+            { y: 0, scale: 1, autoAlpha: 1, duration: 0.95, ease: "expo.out" },
+            0.18
+          );
+
+        if (isDesktop) {
+          gsap.to(".roast-hero-img", {
+            yPercent: -6,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".roast-hero-arch",
+              start: "top bottom",
+              end: "bottom top",
+              scrub: true,
+            },
+          });
+        }
+
+        // 2. Lot Cards — Batched Reveal
+        const lotCards = gsap.utils.toArray<HTMLElement>(".lot-card");
+        if (lotCards.length > 0) {
+          gsap.set(lotCards, { y: 32, autoAlpha: 0 });
+          ScrollTrigger.batch(lotCards, {
+            start: "top 86%",
+            once: true,
+            onEnter: (batch) =>
+              gsap.to(batch, {
+                y: 0,
+                autoAlpha: 1,
+                duration: 0.75,
+                stagger: 0.1,
+                ease: "expo.out",
+                overwrite: true,
+              }),
+          });
+        }
+
+        // 3. Brew Lab Panel Reveal
+        gsap.from(".brew-lab-panel", {
+          y: 36,
+          autoAlpha: 0,
+          duration: 0.85,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".brew-lab-section",
+            start: "top 80%",
+            once: true,
+          },
+        });
+      });
+    },
+    { scope: rootRef }
+  );
+
+  // Smooth sensory radar polygon + profile metrics transition on lot switch
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      const targetValues = COFFEE_LOTS[selectedLotIdx].radar;
+
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { reduceMotion } = context.conditions ?? {};
+        const poly = radarPolyRef.current;
+
+        if (reduceMotion) {
+          if (poly) {
+            poly.setAttribute("points", computePolygonPoints(targetValues, 82));
+          }
+          prevRadarRef.current = [...targetValues];
+          return;
+        }
+
+        if (poly) {
+          const startValues = [...prevRadarRef.current];
+          const proxy = { t: 0 };
+          gsap.to(proxy, {
+            t: 1,
+            duration: 0.55,
+            ease: "power3.out",
+            onUpdate: () => {
+              const interpolated = startValues.map(
+                (v, i) => v + (targetValues[i] - v) * proxy.t
+              );
+              poly.setAttribute("points", computePolygonPoints(interpolated, 82));
+            },
+            onComplete: () => {
+              prevRadarRef.current = [...targetValues];
+            },
+          });
+        }
+
+        gsap.fromTo(
+          ".lot-profile-meta",
+          { y: 8, autoAlpha: 0.35 },
+          {
+            y: 0,
+            autoAlpha: 1,
+            duration: 0.4,
+            ease: "power3.out",
+            overwrite: true,
+          }
+        );
+      });
+    },
+    { scope: rootRef, dependencies: [selectedLotIdx] }
+  );
 
   useEffect(() => {
     if (!pouringSim) return;
@@ -296,7 +410,7 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
     };
   }, [pouringSim]);
 
-  const handleAddBag = (lot: CoffeeLot) => {
+  const handleAddBag = (lot: CoffeeLot, feedbackKey: string) => {
     addItem({
       id: `${lot.id}-${grind}`,
       name: lot.name,
@@ -304,6 +418,7 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
       price: lot.price,
       image: "/assets/roastery-hero.webp",
     });
+    triggerAddedFeedback(feedbackKey);
   };
 
   return (
@@ -319,7 +434,7 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
           </div>
 
           <h1
-            className="font-['DynaPuff:Bold'] text-[44px] font-bold leading-[1.1] text-[#2b1b17] sm:text-[62px] xl:text-[74px]"
+            className="font-['DynaPuff:Bold'] text-[clamp(42px,5.4vw,76px)] font-bold leading-[1.02] tracking-[-0.025em] text-[#2b1b17]"
             style={{ fontVariationSettings: '"wdth" 100' }}
           >
             <span className="reveal-mask">
@@ -337,13 +452,18 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
           </p>
 
           <div className="roast-hero-sub flex flex-wrap items-center gap-4">
-            <MagneticButton onClick={() => handleAddBag(selectedLot)}>
-              {`Bag Morning Hug ($18.50)  ↗`}
+            <MagneticButton
+              onClick={() => handleAddBag(selectedLot, "hero-bag")}
+              className="tabular-nums"
+            >
+              {addedIds["hero-bag"]
+                ? "Added ✓"
+                : `Bag ${selectedLot.name.split(" · ")[0]} ($${selectedLot.price.toFixed(2)})  ↗`}
             </MagneticButton>
             <button
               type="button"
               onClick={() => onNavigate("events")}
-              className="cursor-pointer font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold text-[#b8292f] transition-transform duration-300 hover:translate-x-1"
+              className="cursor-pointer rounded-full px-2 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold text-[#b8292f] transition-transform duration-200 hover:translate-x-1 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb]"
             >
               {`Join Friday Cupping  →`}
             </button>
@@ -357,14 +477,14 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
               alt="Freshly roasted Arabica beans cooling in our brass roaster tray"
               decoding="async"
               fetchPriority="high"
-              className="size-full object-cover"
+              className="roast-hero-img h-[108%] w-full object-cover"
             />
             <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-[22px] bg-[#faf4eb]/95 px-5 py-3.5 sm:left-8 sm:right-8">
               <div>
                 <p className="font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.08em] text-[#b8292f]">
                   LATEST ROAST LOG
                 </p>
-                <p className="font-['DynaPuff:Bold'] text-[15px] font-bold text-[#2b1b17]">
+                <p className="tabular-nums font-['DynaPuff:Bold'] text-[15px] font-bold text-[#2b1b17]">
                   Batch #418 · 204.5°C First Crack
                 </p>
               </div>
@@ -406,8 +526,9 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                 <button
                   key={g}
                   type="button"
+                  aria-pressed={grind === g}
                   onClick={() => setGrind(g)}
-                  className={`cursor-pointer rounded-full px-4 py-2 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold transition-colors ${
+                  className={`cursor-pointer rounded-full px-4 py-2 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-1 focus-visible:ring-offset-[#faf4eb] ${
                     grind === g
                       ? "bg-[#b8292f] text-[#faf4eb]"
                       : "text-[#2b1b17] hover:text-[#b8292f]"
@@ -423,11 +544,21 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
             <div className="lots-grid grid grid-cols-1 gap-6 sm:grid-cols-2 lg:col-span-7">
               {COFFEE_LOTS.map((lot, idx) => {
                 const isSelected = idx === selectedLotIdx;
+                const cardKey = `card-${lot.id}`;
+                const isAdded = Boolean(addedIds[cardKey]);
                 return (
                   <div
                     key={lot.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelectedLotIdx(idx)}
-                    className={`lot-card group flex cursor-pointer flex-col justify-between rounded-[28px] p-6 transition-all duration-300 ${
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedLotIdx(idx);
+                      }
+                    }}
+                    className={`lot-card group flex cursor-pointer flex-col justify-between rounded-[28px] p-6 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4dbd8] ${
                       isSelected
                         ? "bg-[#fffdf9] ring-2 ring-[#b8292f] shadow-[0_18px_40px_rgba(43,27,23,0.08)]"
                         : "bg-[#faf4eb]/95 hover:-translate-y-1 hover:bg-[#fffdf9]"
@@ -483,10 +614,10 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
 
                     <div className="flex flex-col gap-2">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f]">
+                        <span className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f]">
                           {lot.altitude} · {lot.process}
                         </span>
-                        <span className="font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold text-[#2b1b17]">
+                        <span className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold text-[#2b1b17]">
                           ${lot.price.toFixed(2)}
                         </span>
                       </div>
@@ -515,11 +646,17 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleAddBag(lot);
+                          handleAddBag(lot, cardKey);
                         }}
-                        className="mt-4 w-full cursor-pointer rounded-full bg-[#2b1b17] py-3 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#faf4eb] transition-colors hover:bg-[#b8292f]"
+                        className={`mt-4 w-full cursor-pointer rounded-full py-3 tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#faf4eb] transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf9] ${
+                          isAdded
+                            ? "bg-[#b8292f]"
+                            : "bg-[#2b1b17] hover:bg-[#b8292f]"
+                        }`}
                       >
-                        {`Add 250g (${grind}) · $${lot.price.toFixed(2)}`}
+                        {isAdded
+                          ? "Added ✓"
+                          : `Add 250g (${grind}) · $${lot.price.toFixed(2)}`}
                       </button>
                     </div>
                   </div>
@@ -528,17 +665,17 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
             </div>
 
             <div className="flex flex-col gap-6 rounded-[32px] bg-[#2b1b17] p-7 text-[#faf4eb] lg:sticky lg:top-[116px] lg:col-span-5 sm:p-9">
-              <div className="flex items-center justify-between">
+              <div className="lot-profile-meta flex items-center justify-between gap-2">
                 <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#e6b17a]">
                   CUPPING WHEEL PROFILE
                 </span>
-                <span className="rounded-full bg-[#faf4eb]/10 px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#faf4eb]">
+                <span className="tabular-nums rounded-full bg-[#faf4eb]/10 px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#faf4eb]">
                   {selectedLot.roastLevel}
                 </span>
               </div>
 
               <h3
-                className="font-['DynaPuff:Bold'] text-[28px] font-bold leading-[1.12]"
+                className="lot-profile-meta font-['DynaPuff:Bold'] text-[28px] font-bold leading-[1.12]"
                 style={{ fontVariationSettings: '"wdth" 100' }}
               >
                 {selectedLot.name}
@@ -586,16 +723,29 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                     );
                   })}
                   <polygon
-                    points={computePolygonPoints(selectedLot.radar, 82)}
+                    ref={radarPolyRef}
+                    points={INITIAL_RADAR_POINTS}
                     fill="rgba(184, 41, 47, 0.52)"
                     stroke="#e6b17a"
                     strokeWidth="2.2"
-                    className="transition-all duration-500 ease-out"
                   />
                 </svg>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 border-t border-[#faf4eb]/15 pt-5 text-[13px]">
+              <div className="lot-profile-meta grid grid-cols-5 gap-2 rounded-[18px] bg-[#faf4eb]/6 px-3 py-2.5 text-center">
+                {RADAR_LABELS.map((label, idx) => (
+                  <div key={label} className="flex flex-col">
+                    <span className="font-['Plus_Jakarta_Sans:Regular'] text-[10px] text-[#f4dbd8]/70">
+                      {label}
+                    </span>
+                    <span className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold text-[#e6b17a]">
+                      {selectedLot.radar[idx]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="lot-profile-meta grid grid-cols-2 gap-3 border-t border-[#faf4eb]/15 pt-5 text-[13px]">
                 <div>
                   <p className="font-['Plus_Jakarta_Sans:Regular'] text-[#f4dbd8]/75">Origin</p>
                   <p className="font-['Plus_Jakarta_Sans:Bold'] font-bold">{selectedLot.origin}</p>
@@ -606,8 +756,13 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                 </div>
               </div>
 
-              <MagneticButton onClick={() => handleAddBag(selectedLot)} className="w-full">
-                {`Add Selected Bag · $${selectedLot.price.toFixed(2)}  ↗`}
+              <MagneticButton
+                onClick={() => handleAddBag(selectedLot, "selected-bag")}
+                className="w-full tabular-nums"
+              >
+                {addedIds["selected-bag"]
+                  ? "Added ✓"
+                  : `Add Selected Bag · $${selectedLot.price.toFixed(2)}  ↗`}
               </MagneticButton>
             </div>
           </div>
@@ -622,7 +777,7 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
               <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.08em] text-[#b8292f]">
                 EXTRACTION SIMULATOR
               </span>
-              <span className="rounded-full bg-[#f4dbd8] px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f]">
+              <span className="tabular-nums rounded-full bg-[#f4dbd8] px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#b8292f]">
                 {pouringSim ? `Pouring · Step 0${brewStage + 1}` : "Ready to Brew"}
               </span>
             </div>
@@ -749,11 +904,12 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                 <button
                   key={key}
                   type="button"
+                  aria-pressed={method === key}
                   onClick={() => {
                     setMethod(key);
                     setPouringSim(true);
                   }}
-                  className={`cursor-pointer rounded-full px-4 py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold transition-colors ${
+                  className={`cursor-pointer rounded-full px-4 py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf9] ${
                     method === key
                       ? "bg-[#b8292f] text-[#faf4eb]"
                       : "bg-[#f4dbd8]/65 text-[#2b1b17] hover:bg-[#f4dbd8]"
@@ -771,7 +927,7 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                     COFFEE DOSE
                   </span>
                   <span
-                    className="font-['DynaPuff:Bold'] text-[24px] font-bold text-[#2b1b17]"
+                    className="tabular-nums font-['DynaPuff:Bold'] text-[24px] font-bold text-[#2b1b17]"
                     style={{ fontVariationSettings: '"wdth" 100' }}
                   >
                     {doseGrams}g
@@ -786,22 +942,22 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                   aria-label="Coffee dose in grams"
                   className="mt-3 w-full cursor-pointer accent-[#b8292f]"
                 />
-                <p className="mt-2 font-['Plus_Jakarta_Sans:Regular'] text-[12px] text-[#755d54]">
+                <p className="tabular-nums mt-2 font-['Plus_Jakarta_Sans:Regular'] text-[12px] text-[#755d54]">
                   {activePreset.grind} · {activePreset.temp}
                 </p>
               </div>
 
               <div className="flex flex-col justify-center rounded-[18px] bg-[#2b1b17] p-4 text-[#faf4eb]">
-                <span className="font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.08em] text-[#e6b17a]">
+                <span className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.08em] text-[#e6b17a]">
                   TARGET WATER (1:{activePreset.ratio})
                 </span>
                 <span
-                  className="mt-1 font-['DynaPuff:Bold'] text-[28px] font-bold"
+                  className="tabular-nums mt-1 font-['DynaPuff:Bold'] text-[28px] font-bold"
                   style={{ fontVariationSettings: '"wdth" 100' }}
                 >
                   {targetWater}ml
                 </span>
-                <span className="font-['Plus_Jakarta_Sans:Regular'] text-[12px] text-[#f4dbd8]">
+                <span className="tabular-nums font-['Plus_Jakarta_Sans:Regular'] text-[12px] text-[#f4dbd8]">
                   {activePreset.time}
                 </span>
               </div>
@@ -819,7 +975,7 @@ export default function RoasteryPage({ onNavigate }: RoasteryPageProps) {
                         : "border-[#d9c9ba]/70 bg-[#faf4eb]/55"
                     }`}
                   >
-                    <span className="rounded-full bg-[#b8292f] px-2.5 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#faf4eb]">
+                    <span className="tabular-nums rounded-full bg-[#b8292f] px-2.5 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold text-[#faf4eb]">
                       {step.at}
                     </span>
                     <div>

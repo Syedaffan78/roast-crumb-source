@@ -1,11 +1,18 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import Lenis from "lenis";
 import { useEffect, useRef } from "react";
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 gsap.config({ force3D: true });
 ScrollTrigger.config({ ignoreMobileResize: true });
+
+export const GSAP_MM_CONDITIONS = {
+  isDesktop: "(min-width: 768px)",
+  isMobile: "(max-width: 767px)",
+  reduceMotion: "(prefers-reduced-motion: reduce)",
+} as const;
 
 let lenisInstance: Lenis | null = null;
 
@@ -80,4 +87,4 @@ export function useLenisSmoothScroll() {
   }, []);
 }
 
-export { gsap, ScrollTrigger };
+export { gsap, ScrollTrigger, useGSAP };

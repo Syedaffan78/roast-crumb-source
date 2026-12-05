@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { gsap } from "../lib/gsap";
+import { useRef } from "react";
+import { gsap, GSAP_MM_CONDITIONS, scrollToTop, useGSAP } from "../lib/gsap";
 import type { PageRoute } from "./Navbar";
 
 interface FooterProps {
@@ -9,23 +9,29 @@ interface FooterProps {
 export default function Footer({ onNavigate }: FooterProps) {
   const footerRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.from(".footer-col", {
-        y: 28,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.12,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: footerRef.current,
-          start: "top 88%",
-          once: true,
-        },
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { reduceMotion } = context.conditions ?? {};
+        if (reduceMotion) return;
+
+        gsap.from(".footer-col", {
+          y: 28,
+          opacity: 0,
+          duration: 0.75,
+          stagger: 0.12,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: footerRef.current,
+            start: "top 88%",
+            once: true,
+          },
+        });
       });
-    }, footerRef);
-    return () => ctx.revert();
-  }, []);
+    },
+    { scope: footerRef }
+  );
 
   return (
     <footer
@@ -106,7 +112,7 @@ export default function Footer({ onNavigate }: FooterProps) {
 
           <div className="footer-col flex flex-col gap-[14px] leading-[1.45] md:col-span-3">
             <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#f4dbd8]">
-              LET’S TALK
+              {"LET’S TALK"}
             </p>
             <a
               href="mailto:hello@roastandcrumb.example"
@@ -133,7 +139,16 @@ export default function Footer({ onNavigate }: FooterProps) {
 
         <div className="footer-col flex flex-col justify-between gap-3 border-t border-[#faf4eb]/10 pt-6 font-['Plus_Jakarta_Sans:Regular'] text-[12px] leading-[1.45] text-[#f4dbd8] sm:flex-row sm:items-center">
           <p>{`© 2026 Roast & Crumb. Made for the little moments.`}</p>
-          <p className="whitespace-pre">{`Privacy policy     ·     Accessibility`}</p>
+          <div className="flex flex-wrap items-center gap-5">
+            <p className="whitespace-pre">{`Privacy policy     ·     Accessibility`}</p>
+            <button
+              type="button"
+              onClick={() => scrollToTop(false)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#faf4eb]/20 px-3.5 py-1.5 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#faf4eb] transition-colors hover:border-[#f4dbd8] hover:bg-[#faf4eb]/10 hover:text-[#f4dbd8]"
+            >
+              Back to top ↑
+            </button>
+          </div>
         </div>
       </div>
     </footer>

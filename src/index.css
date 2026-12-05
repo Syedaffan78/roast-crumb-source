@@ -73,6 +73,11 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -84,7 +89,12 @@
   body {
     background-color: #faf4eb;
     color: #2b1b17;
-    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #b8292f;
+    outline-offset: 3px;
+    border-radius: 4px;
   }
 
   ::selection {
@@ -204,4 +214,29 @@
 .reveal-line {
   display: block;
   will-change: transform, opacity;
+}
+
+/* Subtle warm paper grain overlay */
+.paper-grain {
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-crema-sheen,
+  .animate-vapour-left,
+  .animate-vapour-center,
+  .animate-vapour-right,
+  .animate-vinyl-spin {
+    animation-play-state: paused !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

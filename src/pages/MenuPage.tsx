@@ -3,7 +3,13 @@ import CoffeePourBridge from "../components/CoffeePourBridge";
 import MagneticButton from "../components/MagneticButton";
 import NextPagePourPortal from "../components/NextPagePourPortal";
 import { useCart, type PageRoute } from "../lib/cart";
-import { gsap, ScrollTrigger, scrollToElement } from "../lib/gsap";
+import {
+  GSAP_MM_CONDITIONS,
+  gsap,
+  ScrollTrigger,
+  scrollToElement,
+  useGSAP,
+} from "../lib/gsap";
 
 interface MenuPageProps {
   onNavigate: (page: PageRoute) => void;
@@ -94,30 +100,38 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
   const { addItem } = useCart();
   const [activeCat, setActiveCat] = useState<MenuCategory>("coffee");
   const [hoveredCoffee, setHoveredCoffee] = useState<number | null>(null);
-  const [milkChoice, setMilkChoice] = useState<"Whole Dairy" | "Oat Milk">("Whole Dairy");
+  const [milkChoice, setMilkChoice] = useState<"Whole Dairy" | "Oat Milk">(
+    "Whole Dairy"
+  );
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+  const addedTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      // 1. Menu Hero Entrance
-      const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
-      tl.from(".menu-eyebrow", { y: 16, opacity: 0, duration: 0.6 })
-        .from(
-          ".menu-hero-line",
-          { yPercent: 115, opacity: 0, duration: 0.9, stagger: 0.12 },
-          "-=0.35"
-        )
-        .from(
-          ".menu-hero-sub",
-          { y: 18, opacity: 0, duration: 0.7, stagger: 0.08 },
-          "-=0.5"
-        )
-        .from(
-          ".menu-pill",
-          { scale: 0.88, y: 16, opacity: 0, duration: 0.55, stagger: 0.08 },
-          "-=0.45"
-        );
+    return () => {
+      Object.values(addedTimersRef.current).forEach((timerId) =>
+        window.clearTimeout(timerId)
+      );
+    };
+  }, []);
 
-      // 2. ScrollSpy for Category Pills
+  const triggerAddedFeedback = (key: string) => {
+    setAddedIds((prev) => ({ ...prev, [key]: true }));
+    if (addedTimersRef.current[key]) {
+      window.clearTimeout(addedTimersRef.current[key]);
+    }
+    addedTimersRef.current[key] = window.setTimeout(() => {
+      setAddedIds((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      delete addedTimersRef.current[key];
+    }, 1200);
+  };
+
+  useGSAP(
+    () => {
+      // ScrollSpy for Category Pills (always active regardless of reduced motion)
       const sections: { id: string; cat: MenuCategory }[] = [
         { id: "#menu-coffee", cat: "coffee" },
         { id: "#menu-bakery", cat: "bakery" },
@@ -133,145 +147,171 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
         });
       });
 
-      // 3. Coffee Showcase — Arch Unmask + Scrubbed Parallax
-      gsap.fromTo(
-        ".coffee-showcase-arch",
-        { y: 32, scale: 0.95, opacity: 0 },
-        {
-          y: 0,
-          scale: 1,
-          opacity: 1,
-          duration: 0.95,
-          ease: "expo.out",
-          scrollTrigger: {
-            trigger: "#menu-coffee",
-            start: "top 78%",
-            once: true,
-          },
-        }
-      );
+      const mm = gsap.matchMedia();
 
-      // 4. Coffee Rows — Hairline Draw & Staggered Reveal
-      gsap.utils.toArray<HTMLElement>(".coffee-row").forEach((row, i) => {
-        const divider = row.querySelector(".coffee-divider");
-        const content = row.querySelector(".coffee-row-content");
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { isDesktop, reduceMotion } = context.conditions ?? {};
+        if (reduceMotion) return;
 
-        const rowTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: row,
+        // 1. Menu Hero Entrance
+        const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
+        tl.from(".menu-eyebrow", { y: 16, autoAlpha: 0, duration: 0.6 })
+          .from(
+            ".menu-hero-line",
+            { yPercent: 115, autoAlpha: 0, duration: 0.9, stagger: 0.12 },
+            "-=0.35"
+          )
+          .from(
+            ".menu-hero-sub",
+            { y: 18, autoAlpha: 0, duration: 0.7, stagger: 0.08 },
+            "-=0.5"
+          )
+          .from(
+            ".menu-pill",
+            { scale: 0.9, y: 14, autoAlpha: 0, duration: 0.55, stagger: 0.08 },
+            "-=0.45"
+          );
+
+        // 2. Coffee Showcase — Arch Unmask
+        gsap.fromTo(
+          ".coffee-showcase-arch",
+          { y: 32, scale: 0.95, autoAlpha: 0 },
+          {
+            y: 0,
+            scale: 1,
+            autoAlpha: 1,
+            duration: 0.95,
+            ease: "expo.out",
+            scrollTrigger: {
+              trigger: "#menu-coffee",
+              start: "top 78%",
+              once: true,
+            },
+          }
+        );
+
+        // 3. Coffee Rows — Batched Staggered Reveal + Hairline Draw
+        const coffeeRows = gsap.utils.toArray<HTMLElement>(".coffee-row");
+        if (coffeeRows.length > 0) {
+          gsap.set(".coffee-row-content", { y: 20, autoAlpha: 0 });
+          gsap.set(".coffee-divider", { scaleX: 0 });
+
+          ScrollTrigger.batch(coffeeRows, {
             start: "top 88%",
+            once: true,
+            onEnter: (batch) => {
+              const contents = batch
+                .map((el) => el.querySelector(".coffee-row-content"))
+                .filter(Boolean);
+              const dividers = batch
+                .map((el) => el.querySelector(".coffee-divider"))
+                .filter(Boolean);
+
+              gsap.to(contents, {
+                y: 0,
+                autoAlpha: 1,
+                duration: 0.65,
+                stagger: 0.06,
+                ease: "power3.out",
+                overwrite: true,
+              });
+              gsap.to(dividers, {
+                scaleX: 1,
+                duration: 0.75,
+                stagger: 0.06,
+                delay: 0.12,
+                ease: "expo.out",
+                overwrite: true,
+              });
+            },
+          });
+        }
+
+        // 4. Bakery Section Heading + Batched Cards
+        gsap.from(".bakery-heading", {
+          yPercent: 100,
+          autoAlpha: 0,
+          duration: 0.85,
+          ease: "power4.out",
+          scrollTrigger: {
+            trigger: "#menu-bakery",
+            start: "top 80%",
             once: true,
           },
         });
 
-        rowTl
-          .from(content, {
-            y: 22,
-            opacity: 0,
-            duration: 0.65,
-            delay: i * 0.04,
-            ease: "power3.out",
-          })
-          .fromTo(
-            divider,
-            { scaleX: 0 },
-            { scaleX: 1, duration: 0.75, ease: "expo.out" },
-            "-=0.45"
-          );
-      });
+        const bakeryCards = gsap.utils.toArray<HTMLElement>(".bakery-card");
+        if (bakeryCards.length > 0) {
+          gsap.set(bakeryCards, { y: 34, autoAlpha: 0, scale: 0.97 });
+          ScrollTrigger.batch(bakeryCards, {
+            start: "top 86%",
+            once: true,
+            onEnter: (batch) =>
+              gsap.to(batch, {
+                y: 0,
+                autoAlpha: 1,
+                scale: 1,
+                duration: 0.8,
+                stagger: 0.1,
+                ease: "expo.out",
+                overwrite: true,
+              }),
+          });
 
-      // 5. Bakery Cards — Curtain Wipe + Parallax
-      const mm = gsap.matchMedia();
-      gsap.from(".bakery-heading", {
-        yPercent: 100,
-        opacity: 0,
-        duration: 0.85,
-        ease: "power4.out",
-        scrollTrigger: {
-          trigger: "#menu-bakery",
-          start: "top 80%",
-          once: true,
-        },
-      });
-
-      gsap.utils.toArray<HTMLElement>(".bakery-card").forEach((card, i) => {
-        const imgWrap = card.querySelector(".bakery-img-wrap");
-        const img = card.querySelector(".bakery-img");
-        const meta = card.querySelector(".bakery-meta");
-
-        gsap
-          .timeline({
-            scrollTrigger: {
-              trigger: card,
-              start: "top 85%",
-              once: true,
-            },
-          })
-          .fromTo(
-            imgWrap,
-            { y: 36, opacity: 0, scale: 0.96 },
-            {
-              y: 0,
-              opacity: 1,
-              scale: 1,
-              duration: 0.85,
-              delay: i * 0.1,
-              ease: "expo.out",
-            }
-          )
-          .from(img, { scale: 1.2, duration: 1.05, ease: "expo.out" }, "<")
-          .from(
-            meta,
-            { y: 18, opacity: 0, duration: 0.6, ease: "power3.out" },
-            "-=0.55"
-          );
-
-        if (img) {
-          mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-            gsap.to(img, {
-              yPercent: -8,
-              ease: "none",
-              scrollTrigger: {
-                trigger: card,
-                start: "top bottom",
-                end: "bottom top",
-                scrub: true,
-              },
+          if (isDesktop) {
+            bakeryCards.forEach((card) => {
+              const img = card.querySelector(".bakery-img");
+              if (img) {
+                gsap.to(img, {
+                  yPercent: -8,
+                  ease: "none",
+                  scrollTrigger: {
+                    trigger: card,
+                    start: "top bottom",
+                    end: "bottom top",
+                    scrub: true,
+                  },
+                });
+              }
             });
+          }
+        }
+
+        // 5. Savoury Rows — Batched Reveal
+        const savouryRows = gsap.utils.toArray<HTMLElement>(".savoury-row");
+        if (savouryRows.length > 0) {
+          gsap.set(savouryRows, { x: 24, autoAlpha: 0 });
+          ScrollTrigger.batch(savouryRows, {
+            start: "top 88%",
+            once: true,
+            onEnter: (batch) =>
+              gsap.to(batch, {
+                x: 0,
+                autoAlpha: 1,
+                duration: 0.65,
+                stagger: 0.1,
+                ease: "power3.out",
+                overwrite: true,
+              }),
           });
         }
-      });
 
-      // 6. Savoury Rows Reveal
-      gsap.from(".savoury-row", {
-        x: 24,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.12,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: "#menu-savoury",
-          start: "top 85%",
-          once: true,
-        },
+        // 6. Pairing Banner
+        gsap.from(".pairing-inner", {
+          y: 30,
+          autoAlpha: 0,
+          duration: 0.8,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".pairing-banner",
+            start: "top 85%",
+            once: true,
+          },
+        });
       });
-
-      // 7. Pairing Banner
-      gsap.from(".pairing-inner", {
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".pairing-banner",
-          start: "top 85%",
-          once: true,
-        },
-      });
-    }, rootRef);
-
-    return () => ctx.revert();
-  }, []);
+    },
+    { scope: rootRef }
+  );
 
   const jumpToCategory = (cat: MenuCategory, targetId: string) => {
     setActiveCat(cat);
@@ -286,7 +326,7 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
           {`SIPS, BITES & LITTLE DELIGHTS`}
         </p>
         <h1
-          className="font-['DynaPuff:Bold'] text-[44px] font-bold leading-[1.12] text-[#2b1b17] sm:text-[62px] lg:text-[72px]"
+          className="font-['DynaPuff:Bold'] text-[clamp(42px,5.6vw,76px)] font-bold leading-[1.02] tracking-[-0.025em] text-[#2b1b17]"
           style={{ fontVariationSettings: '"wdth" 100' }}
         >
           <span className="reveal-mask">
@@ -319,8 +359,9 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
               <button
                 key={pill.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => jumpToCategory(pill.id, pill.target)}
-                className={`menu-pill cursor-pointer rounded-[30px] px-[28px] py-[14px] font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold leading-[1.55] transition-all duration-300 ${
+                className={`menu-pill cursor-pointer rounded-[30px] px-[28px] py-[14px] font-['Plus_Jakarta_Sans:Bold'] text-[14px] font-bold leading-[1.55] transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb] ${
                   isActive
                     ? "bg-[#b8292f] text-[#faf4eb] shadow-[0_10px_24px_rgba(184,41,47,0.22)]"
                     : "bg-[#f4dbd8] text-[#b8292f] hover:bg-[#ebcac6]"
@@ -361,7 +402,7 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
               <div className="absolute bottom-6 left-6 right-6 rounded-[24px] bg-[#faf4eb]/95 px-5 py-3 transition-opacity duration-300">
                 <p className="font-['DynaPuff:Bold'] text-[16px] font-bold text-[#2b1b17]">
                   {COFFEE_ITEMS[hoveredCoffee].name} ·{" "}
-                  <span className="text-[#b8292f]">
+                  <span className="tabular-nums text-[#b8292f]">
                     {COFFEE_ITEMS[hoveredCoffee].price}
                   </span>
                 </p>
@@ -380,11 +421,12 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={milkChoice === m}
                   onClick={() => setMilkChoice(m)}
-                  className={`cursor-pointer rounded-full px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold transition-colors ${
+                  className={`cursor-pointer rounded-full px-3 py-1 font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-1 focus-visible:ring-offset-[#f4dbd8] ${
                     milkChoice === m
                       ? "bg-[#b8292f] text-[#faf4eb]"
-                      : "text-[#2b1b17]"
+                      : "text-[#2b1b17] hover:text-[#b8292f]"
                   }`}
                 >
                   {m}
@@ -400,58 +442,69 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
           </h2>
 
           <div className="flex flex-col">
-            {COFFEE_ITEMS.map((item, idx) => (
-              <div
-                key={item.name}
-                onMouseEnter={() => setHoveredCoffee(idx)}
-                onMouseLeave={() => setHoveredCoffee(null)}
-                className="coffee-row group relative px-2 py-[16px] transition-colors duration-200 hover:bg-[#f4dbd8]/25"
-              >
-                <div className="coffee-row-content flex flex-col gap-[6px]">
-                  <div className="flex items-baseline justify-between gap-4 font-['Plus_Jakarta_Sans:Bold'] font-bold leading-[1.55]">
-                    <span className="text-[18px] text-[#2b1b17] transition-transform duration-200 group-hover:translate-x-1.5 group-hover:text-[#b8292f]">
-                      {item.name}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <span className="text-[17px] text-[#b8292f]">
-                        {item.price}
+            {COFFEE_ITEMS.map((item, idx) => {
+              const isAdded = Boolean(addedIds[item.id]);
+              return (
+                <div
+                  key={item.name}
+                  onMouseEnter={() => setHoveredCoffee(idx)}
+                  onMouseLeave={() => setHoveredCoffee(null)}
+                  className="coffee-row group relative px-2 py-[16px] transition-colors duration-200 hover:bg-[#f4dbd8]/25"
+                >
+                  <div className="coffee-row-content flex flex-col gap-[6px]">
+                    <div className="flex items-baseline justify-between gap-4 font-['Plus_Jakarta_Sans:Bold'] font-bold leading-[1.55]">
+                      <span className="text-[18px] text-[#2b1b17] transition-transform duration-200 group-hover:translate-x-1.5 group-hover:text-[#b8292f]">
+                        {item.name}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          addItem({
-                            id: `${item.id}-${milkChoice}`,
-                            name: item.name,
-                            subtitle:
-                              item.name === "Espresso" || item.name === "Cold brew"
-                                ? "Black · Signature Roast"
-                                : `${milkChoice} · Hot`,
-                            price:
-                              milkChoice === "Oat Milk" &&
-                              item.name !== "Espresso" &&
-                              item.name !== "Cold brew"
-                                ? item.numericPrice + 0.6
-                                : item.numericPrice,
-                            image: "/assets/d5101.webp",
-                          })
-                        }
-                        className="cursor-pointer rounded-full bg-[#f4dbd8] px-3 py-1 text-[11px] text-[#b8292f] transition-colors hover:bg-[#b8292f] hover:text-[#faf4eb]"
-                      >
-                        + Bag
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <span className="tabular-nums text-[17px] text-[#b8292f]">
+                          {item.price}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            addItem({
+                              id: `${item.id}-${milkChoice}`,
+                              name: item.name,
+                              subtitle:
+                                item.name === "Espresso" ||
+                                item.name === "Cold brew"
+                                  ? "Black · Signature Roast"
+                                  : `${milkChoice} · Hot`,
+                              price:
+                                milkChoice === "Oat Milk" &&
+                                item.name !== "Espresso" &&
+                                item.name !== "Cold brew"
+                                  ? item.numericPrice + 0.6
+                                  : item.numericPrice,
+                              image: "/assets/d5101.webp",
+                            });
+                            triggerAddedFeedback(item.id);
+                          }}
+                          className={`min-w-[70px] cursor-pointer rounded-full px-3 py-1 text-[11px] transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb] ${
+                            isAdded
+                              ? "bg-[#2b1b17] text-[#faf4eb]"
+                              : "bg-[#f4dbd8] text-[#b8292f] hover:bg-[#b8292f] hover:text-[#faf4eb]"
+                          }`}
+                        >
+                          {isAdded ? "Added ✓" : "+ Bag"}
+                        </button>
+                      </div>
                     </div>
+                    <p className="font-['Plus_Jakarta_Sans:Regular'] text-[14px] leading-[1.55] text-[#755d54]">
+                      {item.desc}
+                    </p>
                   </div>
-                  <p className="font-['Plus_Jakarta_Sans:Regular'] text-[14px] leading-[1.55] text-[#755d54]">
-                    {item.desc}
-                  </p>
+                  <div className="coffee-divider absolute bottom-0 left-0 h-[1px] w-full origin-left bg-[#d9c9ba]" />
                 </div>
-                <div className="coffee-divider absolute bottom-0 left-0 h-[1px] w-full origin-left bg-[#d9c9ba]" />
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="pt-2 font-['Plus_Jakarta_Sans:Regular'] text-[12px] leading-[1.55] text-[#755d54]">
-            <p>Make it yours: oat milk +$0.60 · extra shot +$0.75</p>
+            <p className="tabular-nums">
+              Make it yours: oat milk +$0.60 · extra shot +$0.75
+            </p>
             <p>Decaf available. Ask us about seasonal specials.</p>
           </div>
         </div>
@@ -473,53 +526,61 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
           </h2>
 
           <div className="grid grid-cols-1 gap-[24px] md:grid-cols-3">
-            {BAKERY_ITEMS.map((item) => (
-              <article
-                key={item.name}
-                className="bakery-card group flex flex-col gap-[16px]"
-              >
-                <div className="bakery-img-wrap relative h-[280px] w-full overflow-hidden rounded-[28px] sm:h-[300px]">
-                  <img
-                    alt={item.name}
-                    className="bakery-img h-[112%] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                    decoding="async"
-                    loading="lazy"
-                    src={item.img}
-                  />
-                </div>
-                <div className="bakery-meta flex flex-col gap-[8px]">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <h3
-                      className="font-['DynaPuff:Bold'] text-[20px] font-bold leading-[1.12] text-[#2b1b17]"
-                      style={{ fontVariationSettings: '"wdth" 100' }}
-                    >
-                      {item.name}
-                    </h3>
-                    <span className="font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold leading-[1.55] text-[#b8292f]">
-                      {item.price}
-                    </span>
+            {BAKERY_ITEMS.map((item) => {
+              const isAdded = Boolean(addedIds[item.id]);
+              return (
+                <article
+                  key={item.name}
+                  className="bakery-card group flex flex-col gap-[16px]"
+                >
+                  <div className="bakery-img-wrap relative h-[280px] w-full overflow-hidden rounded-[28px] sm:h-[300px]">
+                    <img
+                      alt={item.name}
+                      className="bakery-img h-[112%] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      decoding="async"
+                      loading="lazy"
+                      src={item.img}
+                    />
                   </div>
-                  <p className="font-['Plus_Jakarta_Sans:Regular'] text-[14px] leading-[1.55] text-[#755d54]">
-                    {item.desc}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addItem({
-                        id: item.id,
-                        name: item.name,
-                        subtitle: "Warm from Bakehouse",
-                        price: item.numericPrice,
-                        image: item.img,
-                      })
-                    }
-                    className="mt-1 w-fit cursor-pointer rounded-full bg-[#faf4eb] px-4 py-1.5 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold text-[#b8292f] transition-colors hover:bg-[#b8292f] hover:text-[#faf4eb]"
-                  >
-                    + Add to Bag
-                  </button>
-                </div>
-              </article>
-            ))}
+                  <div className="bakery-meta flex flex-col gap-[8px]">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <h3
+                        className="font-['DynaPuff:Bold'] text-[20px] font-bold leading-[1.12] text-[#2b1b17]"
+                        style={{ fontVariationSettings: '"wdth" 100' }}
+                      >
+                        {item.name}
+                      </h3>
+                      <span className="tabular-nums font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold leading-[1.55] text-[#b8292f]">
+                        {item.price}
+                      </span>
+                    </div>
+                    <p className="font-['Plus_Jakarta_Sans:Regular'] text-[14px] leading-[1.55] text-[#755d54]">
+                      {item.desc}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addItem({
+                          id: item.id,
+                          name: item.name,
+                          subtitle: "Warm from Bakehouse",
+                          price: item.numericPrice,
+                          image: item.img,
+                        });
+                        triggerAddedFeedback(item.id);
+                      }}
+                      className={`mt-1 w-fit min-w-[114px] cursor-pointer rounded-full px-4 py-1.5 font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4dbd8] ${
+                        isAdded
+                          ? "bg-[#2b1b17] text-[#faf4eb]"
+                          : "bg-[#faf4eb] text-[#b8292f] hover:bg-[#b8292f] hover:text-[#faf4eb]"
+                      }`}
+                    >
+                      {isAdded ? "Added ✓" : "+ Add to Bag"}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {/* SAVOURY */}
@@ -546,7 +607,7 @@ export default function MenuPage({ onNavigate }: MenuPageProps) {
                   className="savoury-row flex items-baseline justify-between gap-4 border-b border-[#d9c9ba]/70 pb-3 font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold leading-[1.55] text-[#2b1b17]"
                 >
                   <span>{item.name}</span>
-                  <span className="text-[#b8292f]">{item.price}</span>
+                  <span className="tabular-nums text-[#b8292f]">{item.price}</span>
                 </div>
               ))}
             </div>

@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef } from "react";
-import { gsap } from "../lib/gsap";
+import { useId, useRef } from "react";
+import { GSAP_MM_CONDITIONS, gsap, useGSAP } from "../lib/gsap";
 
 interface CoffeePourBridgeProps {
   eyebrow?: string;
@@ -24,103 +24,111 @@ export default function CoffeePourBridge({
   const uid = useId().replace(/:/g, "");
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
+  useGSAP(
+    () => {
       const mm = gsap.matchMedia();
 
-      // Desktop & Tablet: continuous scroll-scrubbed falling stream + rising crema fill
-      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: wrapRef.current,
-            start: "top 82%",
-            end: "bottom 42%",
-            scrub: 0.45,
-          },
-        });
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { isDesktop, reduceMotion } = context.conditions!;
 
-        tl.fromTo(
-          ".pour-spout-head",
-          { y: -14, opacity: 0.4 },
-          { y: 0, opacity: 1, duration: 0.2, ease: "power2.out" },
-          0
-        )
-          .fromTo(
-            ".pour-stream-core",
-            { scaleY: 0, transformOrigin: "top center" },
-            { scaleY: 1, duration: 0.45, ease: "none" },
-            0.08
-          )
-          .fromTo(
-            ".pour-drop-1",
-            { y: 0, opacity: 0 },
-            { y: 118, opacity: 1, duration: 0.42, ease: "power1.in" },
-            0.12
-          )
-          .fromTo(
-            ".pour-drop-2",
-            { y: -18, opacity: 0 },
-            { y: 112, opacity: 0.95, duration: 0.45, ease: "power1.in" },
-            0.24
-          )
-          .fromTo(
-            ".cup-crema-surface",
-            { scale: 0.45, opacity: 0.2, transformOrigin: "50% 50%" },
-            { scale: 1, opacity: 1, duration: 0.45, ease: "power2.out" },
-            0.35
-          )
-          .fromTo(
-            ".cup-ripple",
-            { scale: 0.25, opacity: 0.9, transformOrigin: "50% 50%" },
-            { scale: 1.15, opacity: 0, duration: 0.4, ease: "power2.out" },
-            0.48
-          )
-          .fromTo(
-            ".pour-metric-pill",
-            { y: 12, opacity: 0 },
-            { y: 0, opacity: 1, stagger: 0.08, duration: 0.3, ease: "power2.out" },
-            0.3
-          )
-          .fromTo(
-            ".cup-steam-group",
-            { opacity: 0, y: 6 },
-            { opacity: 1, y: 0, duration: 0.3 },
-            0.55
-          );
-      });
+        if (reduceMotion) {
+          gsap.set([".pour-drop-1", ".pour-drop-2", ".cup-ripple"], {
+            opacity: 0,
+          });
+          return;
+        }
 
-      // Mobile: lightweight GPU one-shot pour sequence (zero scrub overhead)
-      mm.add("(max-width: 767px)", () => {
-        gsap
-          .timeline({
+        if (isDesktop) {
+          // Desktop & Tablet: continuous scroll-scrubbed falling stream + rising crema fill
+          const tl = gsap.timeline({
             scrollTrigger: {
               trigger: wrapRef.current,
-              start: "top 85%",
-              once: true,
+              start: "top 82%",
+              end: "bottom 42%",
+              scrub: 0.45,
             },
-          })
-          .fromTo(
-            ".pour-stream-core",
-            { scaleY: 0, transformOrigin: "top center" },
-            { scaleY: 1, duration: 0.65, ease: "power2.out" }
-          )
-          .fromTo(
-            ".cup-crema-surface",
-            { scale: 0.5, opacity: 0.2, transformOrigin: "50% 50%" },
-            { scale: 1, opacity: 1, duration: 0.55, ease: "back.out(1.4)" },
-            "-=0.3"
-          )
-          .fromTo(
-            ".cup-steam-group",
-            { opacity: 0 },
-            { opacity: 1, duration: 0.4 },
-            "-=0.2"
-          );
-      });
-    }, wrapRef);
+          });
 
-    return () => ctx.revert();
-  }, []);
+          tl.fromTo(
+            ".pour-spout-head",
+            { y: -14, opacity: 0.4 },
+            { y: 0, opacity: 1, duration: 0.2, ease: "power2.out" },
+            0
+          )
+            .fromTo(
+              ".pour-stream-core",
+              { scaleY: 0, transformOrigin: "top center" },
+              { scaleY: 1, duration: 0.45, ease: "none" },
+              0.08
+            )
+            .fromTo(
+              ".pour-drop-1",
+              { y: 0, opacity: 0 },
+              { y: 118, opacity: 1, duration: 0.42, ease: "power1.in" },
+              0.12
+            )
+            .fromTo(
+              ".pour-drop-2",
+              { y: -18, opacity: 0 },
+              { y: 112, opacity: 0.95, duration: 0.45, ease: "power1.in" },
+              0.24
+            )
+            .fromTo(
+              ".cup-crema-surface",
+              { scale: 0.45, opacity: 0.2, transformOrigin: "50% 50%" },
+              { scale: 1, opacity: 1, duration: 0.45, ease: "power2.out" },
+              0.35
+            )
+            .fromTo(
+              ".cup-ripple",
+              { scale: 0.25, opacity: 0.9, transformOrigin: "50% 50%" },
+              { scale: 1.15, opacity: 0, duration: 0.4, ease: "power2.out" },
+              0.48
+            )
+            .fromTo(
+              ".pour-metric-pill",
+              { y: 12, opacity: 0 },
+              { y: 0, opacity: 1, stagger: 0.08, duration: 0.3, ease: "power2.out" },
+              0.3
+            )
+            .fromTo(
+              ".cup-steam-group",
+              { opacity: 0, y: 6 },
+              { opacity: 1, y: 0, duration: 0.3 },
+              0.55
+            );
+        } else {
+          // Mobile: lightweight GPU one-shot pour sequence (zero scrub overhead)
+          gsap
+            .timeline({
+              scrollTrigger: {
+                trigger: wrapRef.current,
+                start: "top 85%",
+                once: true,
+              },
+            })
+            .fromTo(
+              ".pour-stream-core",
+              { scaleY: 0, transformOrigin: "top center" },
+              { scaleY: 1, duration: 0.65, ease: "power2.out" }
+            )
+            .fromTo(
+              ".cup-crema-surface",
+              { scale: 0.5, opacity: 0.2, transformOrigin: "50% 50%" },
+              { scale: 1, opacity: 1, duration: 0.55, ease: "back.out(1.4)" },
+              "-=0.3"
+            )
+            .fromTo(
+              ".cup-steam-group",
+              { opacity: 0 },
+              { opacity: 1, duration: 0.4 },
+              "-=0.2"
+            );
+        }
+      });
+    },
+    { scope: wrapRef }
+  );
 
   const bgClass =
     variant === "cream-to-rose"
@@ -134,14 +142,14 @@ export default function CoffeePourBridge({
       ref={wrapRef}
       className={`relative z-10 flex w-full flex-col items-center overflow-hidden py-4 sm:py-6 ${bgClass}`}
     >
-      <p className="mb-2 text-center font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.12em] text-[#b8292f]">
+      <p className="mb-2 text-center font-['Plus_Jakarta_Sans:Bold'] text-[10px] font-bold tracking-[0.12em] text-[#b8292f] tabular-nums">
         {eyebrow}
       </p>
 
       <div className="relative flex w-full max-w-[820px] items-center justify-center px-4">
         {/* Left Extraction Telemetry Pill */}
         <div className="pour-metric-pill hidden w-[210px] flex-col items-end pr-6 text-right md:flex">
-          <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.06em] text-[#2b1b17]">
+          <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.06em] text-[#2b1b17] tabular-nums">
             {leftMetric}
           </span>
           <span className="font-['Plus_Jakarta_Sans:Regular'] text-[12px] text-[#755d54]">
@@ -337,7 +345,7 @@ export default function CoffeePourBridge({
 
         {/* Right Extraction Telemetry Pill */}
         <div className="pour-metric-pill hidden w-[210px] flex-col items-start pl-6 text-left md:flex">
-          <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.06em] text-[#b8292f]">
+          <span className="font-['Plus_Jakarta_Sans:Bold'] text-[11px] font-bold tracking-[0.06em] text-[#b8292f] tabular-nums">
             {rightMetric}
           </span>
           <span className="font-['Plus_Jakarta_Sans:Regular'] text-[12px] text-[#755d54]">

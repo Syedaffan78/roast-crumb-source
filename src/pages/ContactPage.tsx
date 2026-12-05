@@ -1,13 +1,21 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import CoffeePourBridge from "../components/CoffeePourBridge";
 import MagneticButton from "../components/MagneticButton";
 import NextPagePourPortal from "../components/NextPagePourPortal";
 import type { PageRoute } from "../lib/cart";
-import { gsap } from "../lib/gsap";
+import { GSAP_MM_CONDITIONS, gsap, ScrollTrigger, useGSAP } from "../lib/gsap";
 
 interface ContactPageProps {
   onNavigate: (page: PageRoute) => void;
 }
+
+const INQUIRY_TOPICS = [
+  "General enquiry",
+  "Group visit",
+  "Catering & pastry orders",
+  "Private evening hire",
+  "Just saying hello",
+] as const;
 
 const FAQS = [
   {
@@ -41,123 +49,131 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
     message: "",
   });
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      // 1. Contact Hero
-      const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
-      tl.from(".contact-eyebrow", { y: 16, opacity: 0, duration: 0.6 })
-        .from(
-          ".contact-hero-line",
-          { yPercent: 115, opacity: 0, duration: 0.9, stagger: 0.12 },
-          "-=0.35"
-        )
-        .from(
-          ".contact-hero-sub",
-          { y: 16, opacity: 0, duration: 0.65 },
-          "-=0.45"
-        );
-
-      // 2. Visit Details — Arch Unmask + Parallax
-      gsap.fromTo(
-        ".visit-arch",
-        { y: 28, scale: 0.95, opacity: 0 },
-        {
-          y: 0,
-          scale: 1,
-          opacity: 1,
-          duration: 0.95,
-          ease: "expo.out",
-          scrollTrigger: {
-            trigger: ".visit-details-section",
-            start: "top 80%",
-            once: true,
-          },
-        }
-      );
-
+  useGSAP(
+    () => {
       const mm = gsap.matchMedia();
-      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-        gsap.to(".visit-arch-img", {
-          yPercent: -8,
-          scale: 1.08,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".visit-details-section",
-            start: "top bottom",
-            end: "bottom top",
-            scrub: true,
-          },
-        });
-      });
+      mm.add(GSAP_MM_CONDITIONS, (context) => {
+        const { isDesktop, reduceMotion } = context.conditions!;
+        if (reduceMotion) return;
 
-      gsap.from(".visit-info-item", {
-        y: 24,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.08,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".visit-info",
-          start: "top 80%",
-          once: true,
-        },
-      });
+        // 1. Contact Hero
+        const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
+        tl.from(".contact-eyebrow", { y: 16, autoAlpha: 0, duration: 0.6 })
+          .from(
+            ".contact-hero-line",
+            { yPercent: 115, autoAlpha: 0, duration: 0.9, stagger: 0.12 },
+            "-=0.35"
+          )
+          .from(
+            ".contact-hero-sub",
+            { y: 16, autoAlpha: 0, duration: 0.65 },
+            "-=0.45"
+          );
 
-      // 3. Contact Form Card Elevation
-      gsap.from(".contact-intro-item", {
-        y: 26,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.1,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".contact-form-section",
-          start: "top 80%",
-          once: true,
-        },
-      });
-
-      gsap.from(".contact-card", {
-        y: 40,
-        opacity: 0,
-        duration: 0.9,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".contact-card",
-          start: "top 84%",
-          once: true,
-        },
-      });
-
-      // 4. FAQ Hairline Draws
-      gsap.utils.toArray<HTMLElement>(".faq-row").forEach((row, i) => {
-        const line = row.querySelector(".faq-divider");
-        gsap
-          .timeline({
+        // 2. Visit Details — Arch Unmask + Desktop Parallax
+        gsap.fromTo(
+          ".visit-arch",
+          { y: 28, scale: 0.95, autoAlpha: 0 },
+          {
+            y: 0,
+            scale: 1,
+            autoAlpha: 1,
+            duration: 0.95,
+            ease: "expo.out",
             scrollTrigger: {
-              trigger: row,
-              start: "top 88%",
+              trigger: ".visit-details-section",
+              start: "top 80%",
               once: true,
             },
-          })
-          .from(row, {
-            y: 22,
-            opacity: 0,
-            duration: 0.65,
-            delay: i * 0.06,
-            ease: "power3.out",
-          })
-          .fromTo(
-            line,
-            { scaleX: 0 },
-            { scaleX: 1, duration: 0.75, ease: "expo.out" },
-            "-=0.4"
-          );
-      });
-    }, rootRef);
+          }
+        );
 
-    return () => ctx.revert();
-  }, []);
+        if (isDesktop) {
+          gsap.to(".visit-arch-img", {
+            yPercent: -8,
+            scale: 1.08,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".visit-details-section",
+              start: "top bottom",
+              end: "bottom top",
+              scrub: true,
+            },
+          });
+        }
+
+        gsap.set(".visit-info-item", { opacity: 0, y: 24 });
+        ScrollTrigger.batch(".visit-info-item", {
+          start: "top 84%",
+          once: true,
+          onEnter: (batch) =>
+            gsap.to(batch, {
+              opacity: 1,
+              y: 0,
+              duration: 0.7,
+              stagger: 0.08,
+              ease: "power3.out",
+              overwrite: true,
+            }),
+        });
+
+        // 3. Contact Form Card Elevation
+        gsap.set(".contact-intro-item", { opacity: 0, y: 26 });
+        ScrollTrigger.batch(".contact-intro-item", {
+          start: "top 84%",
+          once: true,
+          onEnter: (batch) =>
+            gsap.to(batch, {
+              opacity: 1,
+              y: 0,
+              duration: 0.75,
+              stagger: 0.1,
+              ease: "power3.out",
+              overwrite: true,
+            }),
+        });
+
+        gsap.from(".contact-card", {
+          y: 40,
+          autoAlpha: 0,
+          duration: 0.9,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".contact-card",
+            start: "top 84%",
+            once: true,
+          },
+        });
+
+        // 4. FAQ Hairline Draws
+        gsap.utils.toArray<HTMLElement>(".faq-row").forEach((row, i) => {
+          const line = row.querySelector(".faq-divider");
+          gsap
+            .timeline({
+              scrollTrigger: {
+                trigger: row,
+                start: "top 88%",
+                once: true,
+              },
+            })
+            .from(row, {
+              y: 22,
+              autoAlpha: 0,
+              duration: 0.65,
+              delay: i * 0.06,
+              ease: "power3.out",
+            })
+            .fromTo(
+              line,
+              { scaleX: 0 },
+              { scaleX: 1, duration: 0.75, ease: "expo.out" },
+              "-=0.4"
+            );
+        });
+      });
+    },
+    { scope: rootRef }
+  );
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,11 +184,11 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
     <div ref={rootRef} className="relative z-10 w-full overflow-x-clip bg-transparent">
       {/* CONTACT HERO */}
       <section className="mx-auto flex w-full max-w-[1440px] flex-col items-center gap-[32px] px-6 py-[56px] text-center md:px-[48px] lg:px-[72px] lg:py-[64px]">
-        <p className="contact-eyebrow font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold leading-[1.6] text-[#b8292f]">
+        <p className="contact-eyebrow font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold tracking-[0.06em] leading-[1.6] text-[#b8292f]">
           COME FOR THE COFFEE. STAY FOR THE COMPANY.
         </p>
         <h1
-          className="font-['DynaPuff:Bold'] text-[44px] font-bold leading-[1.12] text-[#2b1b17] sm:text-[62px] lg:text-[74px]"
+          className="font-['DynaPuff:Bold'] text-[clamp(40px,5.2vw,74px)] font-bold leading-[1.04] tracking-[-0.025em] text-[#2b1b17]"
           style={{ fontVariationSettings: '"wdth" 100' }}
         >
           <span className="reveal-mask">
@@ -226,11 +242,14 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
 
             <div className="visit-info-item flex flex-col gap-[8px]">
               <p className="font-['Plus_Jakarta_Sans:Bold'] text-[19px] font-bold leading-[1.6] text-[#2b1b17]">
-                {`Roast & Crumb`}
+                {"Roast & Crumb"}
               </p>
-              <div className="font-['Plus_Jakarta_Sans:Regular'] text-[16px] leading-[1.6] text-[#755d54]">
+              <div className="font-['Plus_Jakarta_Sans:Regular'] text-[16px] leading-[1.6] text-[#755d54] tabular-nums">
                 <p>24 Baker Lane</p>
                 <p>Portland, OR 97205</p>
+                <p className="mt-1 text-[13px] text-[#755d54]/85">
+                  45.5202° N, 122.6819° W · (503) 555-0148
+                </p>
               </div>
             </div>
 
@@ -238,20 +257,21 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
               <p className="font-['Plus_Jakarta_Sans:Bold'] text-[19px] font-bold leading-[1.6] text-[#2b1b17]">
                 The good hours
               </p>
-              <div className="font-['Plus_Jakarta_Sans:Regular'] text-[16px] leading-[1.6] text-[#755d54]">
-                <p className="whitespace-pre">{`Monday–Friday     7:00am–6:00pm`}</p>
-                <p className="whitespace-pre">{`Saturday–Sunday  8:00am–5:00pm`}</p>
+              <div className="font-['Plus_Jakarta_Sans:Regular'] text-[16px] leading-[1.6] text-[#755d54] tabular-nums">
+                <p className="whitespace-pre">{"Monday–Friday     7:00am–6:00pm"}</p>
+                <p className="whitespace-pre">{"Saturday–Sunday  8:00am–5:00pm"}</p>
               </div>
             </div>
 
             <div className="visit-info-item flex flex-col items-start gap-3">
               <MagneticButton
                 onClick={() => setDirectionsShown((prev) => !prev)}
+                className="active:scale-[0.98]"
               >
-                {`Get directions  ↗`}
+                {"Get directions  ↗"}
               </MagneticButton>
               {directionsShown && (
-                <div className="rounded-[18px] bg-[#faf4eb] px-5 py-3 font-['Plus_Jakarta_Sans:Regular'] text-[13px] text-[#2b1b17] shadow-sm">
+                <div className="rounded-[18px] bg-[#faf4eb] px-5 py-3 font-['Plus_Jakarta_Sans:Regular'] text-[13px] text-[#2b1b17] tabular-nums shadow-sm">
                   24 Baker Lane, Portland, OR 97205 — 2 blocks from the Sunday
                   market, bike racks out front.
                 </div>
@@ -284,7 +304,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
           </p>
           <a
             href="mailto:hello@roastandcrumb.example"
-            className="contact-intro-item font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold leading-[1.6] text-[#b8292f] hover:underline"
+            className="contact-intro-item rounded-md font-['Plus_Jakarta_Sans:Bold'] text-[16px] font-bold leading-[1.6] text-[#b8292f] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf4eb]"
           >
             hello@roastandcrumb.example
           </a>
@@ -298,7 +318,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
           {submitted ? (
             <div className="flex flex-col items-start gap-5 py-8">
               <p className="font-['Plus_Jakarta_Sans:Bold'] text-[12px] font-bold tracking-[0.04em] text-[#b8292f]">
-                MESSAGE RECEIVED
+                MESSAGE RECEIVED · {formData.topic.toUpperCase()}
               </p>
               <h3
                 className="font-['DynaPuff:Bold'] text-[32px] font-bold leading-[1.15] text-[#2b1b17]"
@@ -321,8 +341,9 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     message: "",
                   });
                 }}
+                className="active:scale-[0.98]"
               >
-                {`Send another note  ↗`}
+                {"Send another note  ↗"}
               </MagneticButton>
             </div>
           ) : (
@@ -343,7 +364,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                       setFormData({ ...formData, firstName: e.target.value })
                     }
                     placeholder="Your first name"
-                    className="rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] focus:border-[#b8292f] focus:outline-none"
+                    className="rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] transition-colors focus-visible:border-[#b8292f] focus-visible:ring-2 focus-visible:ring-[#b8292f]/20 focus-visible:outline-none"
                   />
                 </label>
                 <label className="flex flex-col gap-[10px]">
@@ -358,7 +379,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                       setFormData({ ...formData, lastName: e.target.value })
                     }
                     placeholder="Your last name"
-                    className="rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] focus:border-[#b8292f] focus:outline-none"
+                    className="rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] transition-colors focus-visible:border-[#b8292f] focus-visible:ring-2 focus-visible:ring-[#b8292f]/20 focus-visible:outline-none"
                   />
                 </label>
               </div>
@@ -375,29 +396,63 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     setFormData({ ...formData, email: e.target.value })
                   }
                   placeholder="you@example.com"
-                  className="rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] focus:border-[#b8292f] focus:outline-none"
+                  className="rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] transition-colors focus-visible:border-[#b8292f] focus-visible:ring-2 focus-visible:ring-[#b8292f]/20 focus-visible:outline-none"
                 />
               </label>
 
-              <label className="flex flex-col gap-[10px]">
-                <span className="font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold leading-[1.6] text-[#2b1b17]">
+              <fieldset className="flex flex-col gap-[10px]">
+                <legend className="mb-[10px] font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold leading-[1.6] text-[#2b1b17]">
                   What’s on your mind?
-                </span>
-                <select
-                  value={formData.topic}
-                  onChange={(e) =>
-                    setFormData({ ...formData, topic: e.target.value })
-                  }
-                  className="cursor-pointer rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] focus:border-[#b8292f] focus:outline-none"
+                </legend>
+                <div
+                  role="radiogroup"
+                  aria-label="Inquiry topic"
+                  className="flex flex-wrap gap-2.5"
                 >
-                  <option value="General enquiry">General enquiry</option>
-                  <option value="Group visit">Group visit</option>
-                  <option value="Catering & pastry orders">
-                    {`Catering & pastry orders`}
-                  </option>
-                  <option value="Just saying hello">Just saying hello</option>
-                </select>
-              </label>
+                  {INQUIRY_TOPICS.map((topic) => {
+                    const isSelected = formData.topic === topic;
+                    return (
+                      <button
+                        key={topic}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => setFormData({ ...formData, topic })}
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2.5 font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf9] ${
+                          isSelected
+                            ? "border-[#b8292f] bg-[#b8292f] text-[#faf4eb] shadow-[0_6px_18px_rgba(184,41,47,0.22)]"
+                            : "border-[#d9c9ba] bg-[#faf4eb] text-[#2b1b17] hover:border-[#b8292f]/50 hover:bg-[#f4dbd8]/60"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`flex size-4 items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                            isSelected
+                              ? "scale-100 bg-[#faf4eb]/20 opacity-100"
+                              : "scale-50 w-0 opacity-0 overflow-hidden"
+                          }`}
+                        >
+                          <svg
+                            width="10"
+                            height="10"
+                            viewBox="0 0 12 12"
+                            fill="none"
+                          >
+                            <path
+                              d="M2.5 6.2L4.9 8.6L9.5 3.6"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </span>
+                        <span>{topic}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
               <label className="flex flex-col gap-[10px]">
                 <span className="font-['Plus_Jakarta_Sans:Bold'] text-[13px] font-bold leading-[1.6] text-[#2b1b17]">
@@ -411,7 +466,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     setFormData({ ...formData, message: e.target.value })
                   }
                   placeholder="Tell us a little more…"
-                  className="min-h-[150px] resize-y rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] focus:border-[#b8292f] focus:outline-none"
+                  className="min-h-[150px] resize-y rounded-[14px] border border-[#d9c9ba] bg-[#faf4eb] px-[18px] py-[16px] font-['Plus_Jakarta_Sans:Regular'] text-[14px] text-[#2b1b17] placeholder-[#755d54] transition-colors focus-visible:border-[#b8292f] focus-visible:ring-2 focus-visible:ring-[#b8292f]/20 focus-visible:outline-none"
                 />
               </label>
 
@@ -421,8 +476,8 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
               </p>
 
               <div>
-                <MagneticButton type="submit">
-                  {`Send a little hello  ↗`}
+                <MagneticButton type="submit" className="active:scale-[0.98]">
+                  {"Send a little hello  ↗"}
                 </MagneticButton>
               </div>
             </form>
@@ -453,8 +508,9 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                 <div key={faq.q} className="faq-row relative py-[18px]">
                   <button
                     type="button"
+                    aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 text-left"
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b8292f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4dbd8]"
                   >
                     <span className="font-['Plus_Jakarta_Sans:Bold'] text-[18px] font-bold leading-[1.6] text-[#2b1b17]">
                       {faq.q}
